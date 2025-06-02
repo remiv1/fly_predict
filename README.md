@@ -1,9 +1,17 @@
-Project Name
-==============================
+DST Airlines - Prévision des retards de vol
 
-This project is a starting Pack for MLOps projects based on the subject "movie_recommandation". It's not perfect so feel free to make some modifications on it.
+******************************************************************************
+*                              - Description -                               *
+******************************************************************************
 
-Project Organization
+Ce projet vise à prédire les retards des vols en exploirant des données en temps réel issues de l'API Lufthansa.
+L'objectif est de créer un outil permettant d'anticiper les retards en fonction de divers paramètres (aeroport, horaires, météo...).
+
+
+******************************************************************************
+*                          - Structure du projet -                           *
+******************************************************************************
+
 ------------
 
     ├── LICENSE
@@ -48,6 +56,69 @@ Project Organization
     │   │   └── visualize.py
     │   └── config         <- Describe the parameters used in train_model.py and predict_model.py
 
---------
+******************************************************************************
+*                         - Technologies utilisées -                         *
+******************************************************************************
 
-<p><small>Project based on the <a target="_blank" href="https://drivendata.github.io/cookiecutter-data-science/">cookiecutter data science project template</a>. #cookiecutterdatascience</small></p>
+* Langage :             Python
+* Bases de données :    TODO
+* API :                 TODO
+* ML :                  TODO
+* Déploiement :         Docker, Github Actions
+
+******************************************************************************
+*                       - Installation et utilisation -                      *
+******************************************************************************
+
+        Cloner le dépôt
+        _______________
+
+git clone https://github.com/DataScientest-Studio/mai25_bootcamp_de_airlines.git
+cd DST-Airlines
+
+        Installer les dépendances
+        _________________________
+
+pip install -r requirements.txt
+
+        Lancer l'application
+        ____________________
+
+docker-compose up --build
+
+******************************************************************************
+*                               - Workflow Git -                             *
+******************************************************************************
+
+* Branches :
+        $ main (stable)
+        $ dev (en cours)
+        $ data collection
+        $ model training
+* Pull requests : Toute modification passe par une PR avec revue de l'équipe.
+* Issues : Répartition des tâches et suivi
+
+******************************************************************************
+*                           - Membres de l'équipe -                          *
+******************************************************************************
+* Alumni
+        $ Namir CHELGHOUM 
+            µ 
+        $ Rémi VERSCHUUR
+            µ HTML/CSS/Flask/MariaDB
+        $ Romain FIOU
+            µ
+        $ Samuel BABO
+            µ
+* Cadres
+        $ Vincent V
+        $ NicoTheDataSherpa
+
+******************************************************************************
+*                            - Prochaines étapes -                           *
+******************************************************************************
+
+* Test de l'API Lufthansa
+* Mettre en place la structure de données
+* Développer les modèles prédictifs
+* Déployer l'application et automatiser le monitoring 
