@@ -1,6 +1,7 @@
 import requests
 import os
-from dotenv import load_dotenv
+from dotenv import load_dotenv # type: ignore
+import time
 
 load_dotenv()
 
@@ -33,23 +34,29 @@ if response.status_code == 200:
 else:
     print(f'Erreur : {response.status_code}, {response.text}')
 
+
 # URL de l'API Lufthansa (exemple)
-BASE_URL = "https://api.lufthansa.com/v1/mds-references/airports/cdg?lang=FR"
+BASE_URL = "https://api.lufthansa.com/v1/mds-references/airports"
 
 # En-têtes de la requête
 headers = {
-    "Authorization": f"Bearer {token}",
+    "Authorization": f"Bearer {token}", # type: ignore
     "Accept": "application/json"
 }
-
-# Envoi de la requête
-response = requests.get(f"{BASE_URL}", headers=headers)
-
-# Vérification de la réponse
-if response.status_code == 200:
-    data = response.json()
-    with open("to_dispatch/flight_status.json", 'a') as f:
-        import json
-        json.dump(data, f, indent=4)
-else:
-    print(f"Erreur: {response.status_code}, {response.text}")
+for i in range(170):
+    limit = 100
+    offset = i*100
+    url = f'{BASE_URL}?limit={limit}&offset={offset}'
+    print(url)
+    # Envoi de la requête
+    if i%5 == 0:
+        time.sleep(1)
+    response = requests.get(f"{url}", headers=headers)
+    # Vérification de la réponse
+    if response.status_code == 200:
+        data = response.json()
+        with open("airports.json", 'a') as f:
+            import json
+            json.dump(data, f, indent=4)
+    else:
+        print(f"Erreur: {response.status_code}, {response.text}")
