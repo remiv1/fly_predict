@@ -1,0 +1,4 @@
+to_dispatch/remi/delays/*.csv filter=lfs diff=lfs merge=lfs -text
+to_dispatch/remi/delays/*.parquet filter=lfs diff=lfs merge=lfs -text
+to_dispatch/remi/delays/raw/Flights_2018_4.csv filter=lfs diff=lfs merge=lfs -text
+to_dispatch/remi/delays/raw/*.csv filter=lfs diff=lfs merge=lfs -text
