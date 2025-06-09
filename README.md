@@ -55,7 +55,21 @@ L'objectif est de créer un outil permettant d'anticiper les retards en fonction
     │   ├── visualization  <- Scripts to create exploratory and results oriented visualizations
     │   │   └── visualize.py
     │   └── config         <- Describe the parameters used in train_model.py and predict_model.py
-
+    |
+    ├── static             <- Static files such as images, CSS, and JavaScript
+    |    ├── css           <- CSS files for styling
+    |    ├── js            <- JavaScript files for interactivity
+    |    └── images        <- Images used in the application
+    |
+    ├── templates          <- HTML templates for Flask
+    |
+    ├── routes             <- Flask routes for handling requests
+    │    ├── __init__.py   <- Initializes the routes module
+    │    ├── main.py       <- Main route for the application
+    │    └── api.py        <- API routes for data retrieval and predictions
+    |
+    ├── app.py             <- The main Flask app file
+    
 ******************************************************************************
 *                         - Technologies utilisées -                         *
 ******************************************************************************
