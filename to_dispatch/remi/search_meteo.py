@@ -1,6 +1,5 @@
 from pyspark.sql import SparkSession, DataFrame
 from pyspark.sql.functions import col, to_date, year
-from functools import wraps
 
 # Création de la fonction de transformation des données de vols et d'aéroports
 def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> DataFrame:
