@@ -1,0 +1,54 @@
+:root{
+    --prim-color: #ff6600;
+    --sec-color: #00eeff;
+    --thrd-color: #555555;
+    --frth-color: #999999;
+    --fith-color: #faccaf;
+    --sxth-color: #c0fbff;
+    --bckgrd-color: #f0f0f0;
+    --rounded-corner: 10px;
+    --font-one: 'Fenix', cursive;
+    --font-two: 'Open Sans', sans-serif;
+    --font-three: 'Roboto', sans-serif;
+    --shadow-style: 0 4px 8px var(--frth-color);
+}
+/* Styles généraux */
+    body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font-two);
+        background-color: var(--bckgrd-color);
+        color: var(--thrd-color);
+    }
+    h1, h2, h3, h4, h5, h6 {
+        font-family: var(--font-one);
+        color: var(--prim-color);
+    }
+    a {
+        color: var(--sec-color);
+        text-decoration: none;
+    }
+    a:hover {
+        color: var(--prim-color);
+        text-decoration: underline;
+    }
+    button {
+        background-color: var(--prim-color);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: var(--rounded-corner);
+        box-shadow: var(--shadow-style);
+        cursor: pointer;
+    }
+    button:hover {
+        background-color: var(--sec-color);
+        box-shadow: 0 6px 12px var(--frth-color);
+    }
+/* Styles par id */
+#header-container {
+    text-align: center;
+    align-items: center;
+    padding: 20px;
+
+}

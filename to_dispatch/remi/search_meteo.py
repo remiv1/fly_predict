@@ -49,7 +49,7 @@ def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> 
 
     # Conservation de seulement les colonnes nécessaires
     columns_flights = [
-            'FlightDate', 'Origin', 'Dest',
+            'FlightDate', 'DayOfWeek', 'Origin', 'Dest',
             'Cancelled', 'Diverted', 'CRSDepTime',
             'CRSArrTime', 'DepTime', 'ArrTime',
             'Distance', 'IATA_Code_Marketing_Airline',
@@ -60,6 +60,7 @@ def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> 
     # Rénomage des colonnes pour plus de clarté
     columns_flights_renamed = {
         'FlightDate': 'date',
+        'DayOfWeek': 'jour_semaine',
         'Origin': 'o',
         'Dest': 'd',
         'Cancelled': 'annule',
@@ -135,3 +136,42 @@ def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> 
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
     return df_flights_completed
+
+def nettoyage_donnees_vols(parquet: str) -> DataFrame:
+    """
+    Fonction de nettoyage des données de vols.
+    
+    :param parquet: fichier parquet issu de la fonction donnes_vol_depart_arrivee_geo
+    :type parquet: str
+    :return: DataFrame pré-traité
+    :rtype: pyspark.sql.DataFrame
+    enregistrement dans le fichier flights_pre_traited_<year>.parquet
+    -----
+    Exemple d'utilisation :
+    df_pretraite = pre_traitement('flights_completed_<year>.parquet')
+    -----
+    Cette fonction sera utilisée pour nettoyer les données de vols.
+    """
+    # Ici, vous pouvez ajouter des opérations de pré-traitement spécifiques si nécessaire
+
+    spark = SparkSession.builder \
+        .appName("AirLines") \
+        .config("spark.master", "local[*]") \
+        .getOrCreate()
+    
+    # Chargement du fichier parquet
+    df = spark.read.parquet(parquet)
+
+    # Vérification de la présence de doublons
+
+    # Suppression des doublons basés sur les colonnes 'date', 'o', 'd', 'depart_prevu', 'arrivee_prevue'
+
+    # Vérifications de NaNs dans le fichier
+
+    # Validation des éléments de remplacement ou de la suppression des lignes avec des NaNs
+    # Vérification de la concommitance des NaNs dans les différentes colonnes
+
+    # Enregistrement du DataFrame nettoyé dans un nouveau fichier parquet
+
+    # Retour du DataFrame nettoyé
+    return df
