@@ -5,6 +5,17 @@ from sqlalchemy.sql import func
 Base = declarative_base()
 
 class User(Base):
+    def __init__(self, Prenom=None, Nom=None, mail=None, identifiant=None, shaMdp=None, Début=None, Fin=None, falseTest=0, Locked=False):
+        self.Prenom = Prenom
+        self.Nom = Nom
+        self.mail = mail
+        self.identifiant = identifiant
+        self.shaMdp = shaMdp
+        self.Début = Début
+        self.Fin = Fin
+        self.falseTest = falseTest
+        self.Locked = Locked
+
     __tablename__ = '99_Users'
     id = Column(Integer, primary_key=True)
     Prenom = Column(String(255), nullable=False)

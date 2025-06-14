@@ -3,22 +3,33 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+    <title>Fly predict | Connexion</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
     <header>
-
+        <div id="header-container">
+            <h1>Connexion à Fly predict</h1>
+            <p>Bienvenue sur la page de connexion de Fly predict. Veuillez entrer vos identifiants pour accéder à votre compte.</p>
+        </div>
     </header>
     <main>
-        <form action="">
-            <label for="username">Nom d'utilisateur :</label>
-            <input type="text" id="username" name="username" required>
-            
-            <label for="password">Mot de passe :</label>
-            <input type="password" id="password" name="password" required>
-            
-            <button type="submit">Se connecter</button>
-        </form>
+        <div>
+            <h2>Connexion</h2>
+            <p>Veuillez entrer vos informations d'identification pour vous connecter.</p>
+            <p>Si vous n'avez pas de compte, veuillez <a href="/account/">vous inscrire ici</a>.</p>
+            <div class="form-container">
+                <form action="/login" method="POST">
+                    <label for="username">Nom d'utilisateur<span class="required">*</span> :</label>
+                    <input type="text" id="username" name="username" required>
+
+                    <label for="password">Mot de passe<span class="required">*</span> :</label>
+                    <input type="password" id="password" name="password" required>
+
+                    <button type="submit">Se connecter</button>
+                </form>
+            </div>
+        </div>
     </main>
     <footer>
         <p>&copy; 2025 Fly predict. Tous droits réservés.</p>
