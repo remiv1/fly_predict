@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fly predict | Créer un compte</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo2.svg') }}" type="image/x-icon">
 </head>
 <body>
     <header>
@@ -17,6 +18,7 @@
         <div>
             <div class="form-title-container">
                 <h2>Inscription</h2>
+                <p>{{ message }}</p>
             </div>
             <div class="form-container">
                 <form action="/account/" method="POST">

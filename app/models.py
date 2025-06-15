@@ -5,7 +5,7 @@ from sqlalchemy.sql import func
 Base = declarative_base()
 
 class User(Base):
-    def __init__(self, Prenom=None, Nom=None, mail=None, identifiant=None, shaMdp=None, Début=None, Fin=None, falseTest=0, Locked=False):
+    def __init__(self, Prenom: str ='', Nom: str ='', mail: str = '', identifiant: str = '', shaMdp: str = '', Début: str = '', Fin: str = '', falseTest: int=0, Locked: bool=False):
         self.Prenom = Prenom
         self.Nom = Nom
         self.mail = mail

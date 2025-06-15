@@ -1,21 +1,27 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fly predict | Accueil</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo2.svg') }}" type="image/x-icon">
 </head>
 <body>
     <header>
-        <div id="header-container">
-            <div id="logo-container">
-                <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Logo de Fly Predict">
-            </div>
+        <div id="logo-container">
+            <img src="{{ url_for('static', filename='img/logo.svg') }}" alt="Logo de Fly Predict">
         </div>
+        <a href="/account/{{ session.identifiant }}" id="compte-link">
+            <div id="cpt-container">
+                <img id="icone-compte" src="{{ url_for('static', filename='img/cpt.svg') }}" alt="accès mon compte">
+                <p class="texte-compte">Mon compte</p>
+                <p class="texte-compte">{{ prenom }} {{ nom }}</p>
+            </div>
+        </a>
     </header>
     <main>
-        <p style="text-align: center;">Bienvenue sur votre espace Fly Predict, {{ prenom }} {{ nom }} !</p>
+        <p style="text-align: center; font-size: 2.5em; font-weight: 900;">Bienvenue sur votre application Fly Predict, {{ prenom }} {{ nom }} !</p>
         {% include 'application.html' %}
 
     </main>

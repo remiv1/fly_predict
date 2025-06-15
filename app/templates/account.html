@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fly predict | Mon Compte</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo2.svg') }}" type="image/x-icon">
+</head>
+<body>
+    <header>
+        <h1>Mon compte</h1>
+        <a href="/">Retourner à l'accueil</a>
+    </header>
+    <main>
+        <div class="form-title-container">
+            <p>{{ message }}</p>
+        </div>
+        <div class="form-container">
+            <form action="/account/{{ session.identifiant }}" method="POST">
+                <div class="line-form-container">
+                    <label for="nom">Nom :</label>
+                    <input type="text" id="nom" name="nom" value="{{ user.Nom }}" disabled>
+                    <button type="button" onclick="document.getElementById('nom').disabled = false;">Modifier</button>
+                </div>
+
+                <div class="line-form-container">
+                    <label for="prenom">Prénom :</label>
+                    <input type="text" id="prenom" name="prenom" value="{{ user.Prenom }}" disabled>
+                    <button type="button" onclick="document.getElementById('prenom').disabled = false;">Modifier</button>
+                </div>
+
+                <div class="line-form-container">
+                    <label for="mail">E-mail :</label>
+                    <input type="email" id="mail" name="mail" value="{{ user.mail }}" disabled>
+                    <button type="button" onclick="document.getElementById('mail').disabled = false;">Modifier</button>
+                </div>
+
+                <div class="line-form-container">
+                    <label for="identifiant">Identifiant :</label>
+                    <input type="text" id="identifiant" name="identifiant" value="{{ user.identifiant }}" disabled>
+                    <button type="button" onclick="document.getElementById('identifiant').disabled = false;">Modifier</button>
+                </div>
+
+                <div class="line-form-container">
+                    <label for="password">Mot de passe :</label>
+                    <input type="password" id="password" name="password" placeholder="Nouveau mot de passe (laisser vide pour ne pas changer)" disabled>
+                    <button type="button" onclick="document.getElementById('password').disabled = false;">Modifier</button>
+                </div>
+
+                <div class="line-form-container">
+                    <button type="submit">Enregistrer les modifications</button>
+                </div>
+            </form>
+        </div>
+        <div class="form-title-container">
+            <h2>Supprimer mon compte</h2>
+            <p>Si vous souhaitez supprimer votre compte, veuillez cliquer sur le bouton ci-dessous.</p>
+            <form action="/account/delete/{{ session.identifiant }}" method="POST">
+                <input type="hidden" name="_method" value="DELETE">
+                <button type="button" onclick="document.getElementById('delete').disabled = false;">Supprimer mon compte</button>
+                <button id="delete" type="submit" class="delete-button" name="delete" disabled>Confirmer la suppression</button>
+            </form>
+        </div>
+        <!-- Bouton de déconnexion -->
+        <div class="line-form-container" style="margin-bottom: 100px; text-align: center;">
+            <form action="/logout" method="POST">
+                <button type="submit" class="logout-button">Déconnexion</button>
+            </form>
+        </div>
+    <footer>
+        <p>&copy; 2025 Fly predict. Tous droits réservés.</p>
+    </main>
+</body>
+</html>

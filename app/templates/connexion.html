@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fly predict | Connexion</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='img/logo2.svg') }}" type="image/x-icon">
 </head>
 <body>
     <header>
@@ -18,6 +19,7 @@
             <h2>Connexion</h2>
             <p>Veuillez entrer vos informations d'identification pour vous connecter.</p>
             <p>Si vous n'avez pas de compte, veuillez <a href="/account/">vous inscrire ici</a>.</p>
+            <p style="color: red; text-align: center; font-weight: 900;">{{ message }}</p>
             <div class="form-container">
                 <form action="/login" method="POST">
                     <label for="username">Nom d'utilisateur<span class="required">*</span> :</label>
