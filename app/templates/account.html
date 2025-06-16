@@ -13,6 +13,7 @@
         <a href="/">Retourner à l'accueil</a>
     </header>
     <main>
+        <!-- Formulaires de modification de compte -->
         <div class="form-title-container">
             <p>{{ message }}</p>
         </div>
@@ -53,19 +54,21 @@
                 </div>
             </form>
         </div>
-        <div class="form-title-container">
+        <!-- Bouton de déconnexion -->
+        <div class="line-form-container" style="text-align: center;">
+            <h2>Déconnexion</h2>
+            <form action="/logout" method="POST">
+                <button type="submit" class="logout-button">Déconnexion</button>
+            </form>
+        </div>
+        <!-- Boutons de suppression de compte -->
+        <div class="form-title-container"  style="margin-bottom: 100px;">
             <h2>Supprimer mon compte</h2>
-            <p>Si vous souhaitez supprimer votre compte, veuillez cliquer sur le bouton ci-dessous.</p>
+            <p>Si vous souhaitez supprimer votre compte, veuillez cliquer consécutivement sur les boutons ci-dessous.</p>
             <form action="/account/delete/{{ session.identifiant }}" method="POST">
                 <input type="hidden" name="_method" value="DELETE">
                 <button type="button" onclick="document.getElementById('delete').disabled = false;">Supprimer mon compte</button>
                 <button id="delete" type="submit" class="delete-button" name="delete" disabled>Confirmer la suppression</button>
-            </form>
-        </div>
-        <!-- Bouton de déconnexion -->
-        <div class="line-form-container" style="margin-bottom: 100px; text-align: center;">
-            <form action="/logout" method="POST">
-                <button type="submit" class="logout-button">Déconnexion</button>
             </form>
         </div>
     <footer>

@@ -104,9 +104,18 @@
         margin-bottom: 10px;
     }
 /* Styles par classe */
+    .container-travaux {
+        height: 200px;
+        padding: 20px;
+        text-align: center;
+    }
+    .img-travaux {
+        width: auto;
+        height: 200px;
+    }
     .form-container {
         max-width: 80%;
-        margin: 5% auto;
+        margin: 0 auto;
         padding: 5%;
         background-color: var(--bckgrd-color);
         border-radius: var(--rounded-corner);
