@@ -4,10 +4,11 @@ Création des données
 - [X] Vérifier la qualité des données collectées
 - [X] Organiser les données dans un format structuré
 - [X] Sauvegarder les données dans des fichiers parquet
-- [ ] Documenter les sources de données et leur structure
+- [X] Documenter les sources de données et leur structure
+- [X] Refaire le fichier de données 2018
 Nettoyage des données
 - [ ] Supprimer les doublons dans le fichier de données
-- [ ] Vérifier les valeurs manquantes et les traiter
+- [X] Vérifier les valeurs manquantes et les traiter
 - [ ] Normaliser les formats de date et d'heure
 - [ ] Convertir les chaînes de caractères en minuscules
 - [ ] Supprimer les espaces inutiles dans les champs de texte

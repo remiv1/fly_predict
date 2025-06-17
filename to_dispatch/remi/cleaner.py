@@ -1,8 +1,9 @@
-from pyspark.sql import SparkSession, DataFrame
+from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
+import pandas as pd
 
 # Création de la fonction de transformation des données de vols et d'aéroports
-def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> DataFrame:
+def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> pd.DataFrame:
     """
     Fonction pour charger les données de vols et d'aéroports, 
     et créer un DataFrame avec les informations de départ et d'arrivée géographiques.
@@ -135,43 +136,26 @@ def donnes_vol_depart_arrivee_geo(fichier_vols: str, fichier_aeroports: str) -> 
     spark.stop()
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
-    return df_flights_completed
+    return df_flights_completed.toPandas()
 
-def nettoyage_donnees_vols(parquet: str) -> DataFrame:
-    """
-    Fonction de nettoyage des données de vols.
+
+def nettoyage_nans_vols_pandas(parquet: str) -> pd.DataFrame:
     
-    :param parquet: fichier parquet issu de la fonction donnes_vol_depart_arrivee_geo
-    :type parquet: str
-    :return: DataFrame pré-traité
-    :rtype: pyspark.sql.DataFrame
-    enregistrement dans le fichier flights_pre_traited_<year>.parquet
-    -----
-    Exemple d'utilisation :
-    df_pretraite = pre_traitement('flights_completed_<year>.parquet')
-    -----
-    Cette fonction sera utilisée pour nettoyer les données de vols.
-    """
-    # Ici, vous pouvez ajouter des opérations de pré-traitement spécifiques si nécessaire
-
-    spark = SparkSession.builder \
-        .appName("AirLines") \
-        .config("spark.master", "local[*]") \
-        .getOrCreate()
-    
-    # Chargement du fichier parquet
-    df = spark.read.parquet(parquet)
-
-    # Vérification de la présence de doublons
+    #Lecture du fichier parquet avec pandas
+    df = pd.read_parquet(parquet)
 
     # Suppression des doublons basés sur les colonnes 'date', 'o', 'd', 'depart_prevu', 'arrivee_prevue'
+    df = df.drop_duplicates(subset=['date', 'o', 'd', 'depart_prevu', 'arrivee_prevue'])
 
-    # Vérifications de NaNs dans le fichier
+    # Replacement des NaNs par 0 pour les vols annulés et détournés
+    df.loc[df['annule'] == True] = df.loc[df['annule'] == True].fillna(0) # type: ignore
+    df.loc[df['detourne'] == True] = df.loc[df['detourne'] == True].fillna(0) # type: ignore
 
-    # Validation des éléments de remplacement ou de la suppression des lignes avec des NaNs
-    # Vérification de la concommitance des NaNs dans les différentes colonnes
+    #Suppression des dernières lignes avec des NaNs
+    df = df.dropna() # type: ignore
 
-    # Enregistrement du DataFrame nettoyé dans un nouveau fichier parquet
+    #Envoi de la DataFrame nettoyée dans un fichier parquet
+    df.to_parquet(parquet)
 
-    # Retour du DataFrame nettoyé
+    #Retour de la fonction
     return df
