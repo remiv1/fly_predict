@@ -3,146 +3,107 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
 import os
 from typing import Tuple
-from dotenv import load_dotenv # type: ignore
-import time
-import requests
+import functions_lufthansa as f_l
+from typing import Any
 
+# Fonction de traitement d'un fichier d'aeroports (csv)
+def airports_process(airports_file: str) -> pd.DataFrame:
+    """
+    Fonction pour traiter un fichier d'aéroports au format CSV.
+    Cette fonction charge le fichier CSV, le nettoie et le transforme en DataFrame pandas.
+    Elle supprime les doublons et les lignes avec des valeurs manquantes,
+    et renomme les colonnes pour une meilleure lisibilité.
+    ------------------
+    :param airports_file: Chemin vers le fichier CSV des aéroports.
+    ------------------
+    :raises ValueError: Si le fichier n'existe pas ou n'est pas un fichier CSV valide.
+    ------------------
+    :return: DataFrame pandas contenant les informations des aéroports.
+    """
+    if not os.path.exists(airports_file):
+        raise ValueError(f"Le fichier {airports_file} n'existe pas.")
+
+    df: pd.DataFrame = pd.read_csv(filepath_or_buffer=airports_file, sep=",", header=0) # type: ignore
+    if df.empty:
+        raise ValueError(f"Le fichier {airports_file} est vide.")
+
+    df = df.drop_duplicates()  # Suppression des doublons
+    df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city'])  # Suppression des lignes avec des valeurs manquantes
+
+
+
+    # Renommage des colonnes
+    #df = df.rename(columns=lambda x: x.strip().lower().replace(" ", "_"))
+    #return df
 
 # Fonction pour ajouter un aéroport à un fichier parquet
 # Cette fonction prend en entrée le nom du fichier parquet, les informations de l'aéroport,
 # et ajoute une nouvelle entrée pour l'aéroport dans le fichier parquet.
 
 # Ajout d'aéroports au fichier parquet en fonction des codes IATA par liste
-def airports_add(fichier_parquet: str, airports: list[str]) -> None:
+def airports_add(flights_parquet: str, airports_parquet: str) -> None:
     """
     Ajoute une liste d'aéroports à un fichier parquet existant.
     Cette fonction charge un fichier parquet contenant des informations sur les aéroports,
-    ajoute des entrées pour les aéroports demandés, et enregistre le DataFrame mis à jour
-    dans le même fichier parquet.
-    
-    :param fichier_parquet: Chemin vers le fichier parquet des aéroports.
-    :param airports: Liste de codes IATA des aéroports à ajouter.
+    ainsi qu'un fichier parquet contenant des informations sur les vols.
+    Elle identifie les aéroports manquants dans le fichier des aéroports
+    en comparant les codes IATA présents dans le fichier des vols.
+    Si des aéroports manquants sont trouvés, elle les récupère via l'API Lufthansa
+    et les ajoute au fichier parquet des aéroports.
+    ------------------
+    :param flights_parquet: Chemin vers le fichier parquet des vols.
+    :param airports_parquet: Chemin vers le fichier parquet des aéroports.
+    ------------------
+    :raises ValueError: Si le fichier parquet des aéroports n'existe pas ou n'est pas un fichier parquet valide.
+    ------------------
+    :return: None
     """
     # Charger le fichier parquet existant
-    df_airports = pd.read_parquet(fichier_parquet)
+    df_airports = pd.read_parquet(airports_parquet)
 
-    # Récupération de l'ID maximum existant
-    max_airport_id = df_airports['AirportID'].max() if not df_airports.empty else 0  # type: ignore
+    #Trouver la liste des aéroports manquants dans le fichier des aéroports
+    lost_airports = airports_get_missing(flights_file=flights_parquet, airport_file=airports_parquet)
 
-    # ouverture des variables d'environnement
-    load_dotenv()
-
-    API_KEY = os.getenv("API_KEY")
-    if not API_KEY:
-        raise ValueError("API_KEY environment variable is not set.")
-
-    API_SECRET = os.getenv("API_SECRET")
-    if not API_SECRET:
-        raise ValueError("API_SECRET environment variable is not set.")
-
-    TOKEN_URL = "https://api.lufthansa.com/v1/oauth/token"
-
-    headers = {
-        'Content-Type': 'application/x-www-form-urlencoded'
-    }
-
-    data = {
-        'client_id': API_KEY,
-        'client_secret': API_SECRET,
-        'grant_type': 'client_credentials'
-    }
-
-    response = requests.post(TOKEN_URL, headers=headers, data=data)
-    if response.status_code == 200:
-        token = response.json().get('access_token')
-        print('Le token a été récupéré avec succès.')
+    # Récupération de l'ID maximum des aéroports existants
+    if not df_airports.empty:   # type: ignore
+        max_airport_id: int = int(df_airports['AirportID'].max())   # type: ignore
     else:
-        print(f'Erreur : {response.status_code}, {response.text}')
-        return
+        max_airport_id = 0
 
-    # API pour récupérer les informations des aéroports
-    for iata in airports:
-        response = requests.get(f"https://api.example.com/airports/{iata}")
-        if response.status_code == 200:
-            airport_data = response.json()
-            # Remplir les informations de l'aéroport
-            datas = {
-                'AirportID': max_airport_id + 1,
-                'IATA': iata,
-                'Name': airport_data.get('name', ''),
-                'ICAO': airport_data.get('icao', ''),
-                'Latitude': airport_data.get('latitude', None),
-                'Longitude': airport_data.get('longitude', None),
+    # Ajout des aéroports manquants s'il y en a
+    if len(lost_airports) != 0:
+        new_airports, airports_unknown = f_l.get_airports(lost_airports)
+        # Retour d'erreur si des aéroports n'ont pas pu être trouvés
+        if any(airport.strip() for airport in airports_unknown):
+            raise ValueError(
+                f"Les aéroports suivants n'ont pas pu être trouvés : {', '.join(airports_unknown)}"
+            )   
+        # Traitement des nouveaux aéroports trouvés
+        for airport in new_airports:
+            datas: dict[str, Any] = {
+                'AirportID': max_airport_id + 1,    # type: ignore
+                'IATA': airport['IATA'],  # type: ignore  # Code IATA de l'aéroport
+                'Name': airport['Name'],  # type: ignore  # Nom de l'aéroport
+                'ICAO': airport['ICAO'],  # type: ignore  # ICAO de l'aéroport
+                'Latitude': airport['Latitude'],  # type: ignore  # Latitude de l'aéroport
+                'Longitude': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
+                'City': airport['City'],  # type: ignore  # Ville de l'aéroport
+                'Country': airport['Country'],  # type: ignore  # Pays de l'aéroport
+                'Altitude': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
+                'Timezone': airport['Timezone'],  # type: ignore  # Fuseau horaire de l'aéroport
+                'DST': airport['DST'],  # type: ignore  # DST de l'aéroport
+                'Type': airport['Type'],  # type: ignore  # Type de l'aéroport
+                'TzDatabaseTimeZone': airport['TzDatabaseTimeZone']  # type: ignore  # Fuseau horaire de la base de données
             }
-        else:
-            # Gérer les erreurs de l'API
-            print(f"Erreur lors de la récupération des données pour l'aéroport {iata}")
-            continue
 
-    # Ajouter les aéroports
-    for iata in airports:
-        datas = {
-            'AirportID': max_airport_id + 1,
-            'IATA': iata,
-            'Name': '',  # Nom vide par défaut, à remplir plus tard
-            'ICAO': '',  # ICAO vide par défaut, à remplir plus tard
-            'Latitude': None,  # Latitude vide par défaut
-            'Longitude': None,  # Longitude vide par défaut
-            'City': '',  # Ville vide par défaut
-            'Country': '',  # Pays vide par défaut
-            'Altitude': None,  # Altitude vide par défaut
-            'Timezone': '',  # Fuseau horaire vide par défaut
-            'DST': '',  # DST vide par défaut
-            'Type': '',  # Type vide par défaut
-            'TzDatabaseTimeZone': ''  # Fuseau horaire de la base de données vide par défaut
-        }
-        df_airports = pd.concat(
-            [df_airports, pd.DataFrame([datas])],
-            ignore_index=True
-        )
-        max_airport_id += 1
-
-    df_airports["Timezone"] = df_airports["Timezone"].astype(str)
-    df_airports.to_parquet(fichier_parquet)
-
-# deprecated: cette fonction est remplacée par airports_add
-def airport_add(fichier_parquet: str, name: str, iata: str, icao: str, latitude: float, longitude: float,
-                   city: str, country: str, altitude: int, timezone: int, dst: str,
-                   type_: str, tz_database_time_zone: str) -> None:
-    """
-    Ajoute un aéroport à un fichier parquet existant.
-    Cette fonction charge un fichier parquet contenant des informations sur les aéroports,
-    ajoute une entrée pour l'aéroport demandé, et enregistre le DataFrame mis à jour
-    dans le même fichier parquet.
-    """
-    # Charger le fichier parquet existant
-    df_airports = pd.read_parquet(fichier_parquet)
-
-    #Récupération de l'ID maximum existant
-    max_airport_id = df_airports['AirportID'].max() if not df_airports.empty else 0 # type: ignore
-
-    # Ajouter une entrée pour l'aéroport
-    datas = { # type: ignore
-        'AirportID': max_airport_id + 1,
-        'IATA': iata,
-        'Name': name,
-        'ICAO': icao,
-        'Latitude': latitude,
-        'Longitude': longitude,
-        'City': city,
-        'Country': country,
-        'Altitude': altitude,
-        'Timezone': timezone,
-        'DST': dst,
-        'Type': type_,
-        'TzDatabaseTimeZone': tz_database_time_zone
-    }
-    df_airports = pd.concat(
-        [df_airports, pd.DataFrame([datas])],
-        ignore_index=True
-    )
-    df_airports["Timezone"] = df_airports["Timezone"].astype(str)
-    df_airports.to_parquet(fichier_parquet)
+            # Ajout des données de l'aéroport au DataFrame
+            df_airports = pd.concat(
+                [df_airports, pd.DataFrame([datas])],
+                ignore_index=True
+            )
+            max_airport_id += 1
+        # Enregistrement du DataFrame mis à jour dans le fichier parquet
+        df_airports.to_parquet(airports_parquet)
 
 # Récupération des aéroports manquants dans le fichier de vols et dans le fichier des aéroports
 def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # type: ignore

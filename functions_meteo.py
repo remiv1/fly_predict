@@ -1,9 +1,48 @@
-import openmeteo_requests
-
+import openmeteo_requests # type: ignore
+from typing import Any
 import pandas as pd
 import requests_cache
-from retry_requests import retry
+from retry_requests import retry # type: ignore
 from datetime import datetime, timedelta
+import os
+from dotenv import load_dotenv
+
+
+def get_altitude(latitude: float, longitude: float) -> float:
+    '''
+    Récupère l'altitude d'une localisation donnée en utilisant l'API Open-Elevation.
+
+    :param latitude: Latitude de la localisation
+    :param longitude: Longitude de la localisation
+    :return: Altitude en mètres
+    :rtype: float
+    '''
+    # Charger les variables d'environnement depuis le fichier .env
+    load_dotenv()
+
+    # Setup the Open-Elevation API client with cache and retry on error
+    cache_session = requests_cache.CachedSession('.cache', expire_after = -1)
+    retry_session = retry(cache_session, retries = 5, backoff_factor = 0.2)
+
+    url: str = os.getenv('GEO_API_URL') # type: ignore
+    if not url:
+        raise ValueError("La variable d'environnement GEO_API_URL n'est pas définie.")
+    params: dict[str, str] = {
+        "locations": f"{latitude},{longitude}"
+    }
+    
+    response = retry_session.get(url, params=params) # type: ignore
+    
+    if response.status_code == 200:
+        data = response.json()
+        if data['results']:
+            elevation_meters = data['results'][0]['elevation']
+            elevation_feet = elevation_meters * 3.28084
+            return elevation_feet
+        else:
+            raise ValueError("No elevation data found for the given coordinates.")
+    else:
+        raise ValueError(f"Error fetching elevation data: {response.status_code} - {response.text}")
 
 def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:
     '''
@@ -30,14 +69,23 @@ def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.D
     # Make sure all required weather variables are listed here
     # The order of variables in hourly or daily is important to assign them correctly below
     url = "https://archive-api.open-meteo.com/v1/archive"
-    params = {
+    params: dict[str, Any] = {
         "latitude": latitude,
         "longitude": longitude,
         "start_date": date,
         "end_date": date,
-        "hourly": ["temperature_2m", "rain", "snowfall", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high", "wind_speed_10m", "soil_temperature_0_to_7cm"]
+        "hourly": [
+            "temperature_2m",
+            "rain",
+            "snowfall",
+            "cloud_cover_low",
+            "cloud_cover_mid",
+            "cloud_cover_high",
+            "wind_speed_10m",
+            "soil_temperature_0_to_7cm"
+        ]
     }
-    responses = openmeteo.weather_api(url, params=params)
+    responses = openmeteo.weather_api(url, params=params)   # type: ignore
 
     # Process first location. Add a for-loop for multiple locations or weather models
     response = responses[0]
