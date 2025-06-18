@@ -4,7 +4,7 @@ DST Airlines - Prévision des retards de vol
 *                              - Description -                               *
 ******************************************************************************
 
-Ce projet vise à prédire les retards des vols en exploirant des données en temps réel issues de l'API Lufthansa.
+Ce projet vise à prédire les retards des vols en exploitant des données historiques de vols d'avions.
 L'objectif est de créer un outil permettant d'anticiper les retards en fonction de divers paramètres (aeroport, horaires, météo...).
 
 
@@ -56,18 +56,17 @@ L'objectif est de créer un outil permettant d'anticiper les retards en fonction
     │   │   └── visualize.py
     │   └── config         <- Describe the parameters used in train_model.py and predict_model.py
     |
-    ├── static             <- Static files such as images, CSS, and JavaScript
-    |    ├── css           <- CSS files for styling
-    |    ├── js            <- JavaScript files for interactivity
-    |    └── images        <- Images used in the application
-    |
-    ├── templates          <- HTML templates for Flask
-    |
-    ├── routes             <- Flask routes for handling requests
-    │    ├── __init__.py   <- Initializes the routes module
-    │    ├── main.py       <- Main route for the application
-    │    └── api.py        <- API routes for data retrieval and predictions
-    |
+    ├── app                <- Flask application files
+    │    │
+    │    ├── __init__.py   <- Initializes the Flask app and brings together all components
+    │    ├── models.py     <- Classes for handling data models
+    │    ├── routes.py     <- Routes for the Flask application
+    │    ├── static        <- Static files such as images, CSS, and JavaScript
+    │    │    ├── css      <- CSS files for styling
+    │    │    ├── js       <- JavaScript files for interactivity
+    │    │    └── images   <- Images used in the application
+    │    └── templates       <- HTML templates for rendering views
+    │
     ├── app.py             <- The main Flask app file
     
 ******************************************************************************
@@ -75,7 +74,7 @@ L'objectif est de créer un outil permettant d'anticiper les retards en fonction
 ******************************************************************************
 
 * Langage :             Python
-* Bases de données :    TODO
+* Bases de données :    MySQL (MariaDB)
 * API :                 TODO
 * ML :                  TODO
 * Déploiement :         Docker, Github Actions
@@ -94,6 +93,12 @@ cd DST-Airlines
         _________________________
 
 pip install -r requirements.txt
+
+        Configurer la base de données
+        ___________________________
+Créer un fichier `.env` à la racine du projet avec les variables d'environnement suivantes :
+DB_USER, DB_PASSWORD, DB_HOST, DB_NAME,
+API_KEY (Clé Lufthansa API), API_SECRET (Secret Lufthansa API)
 
         Lancer l'application
         ____________________
@@ -127,12 +132,3 @@ docker-compose up --build
 * Cadres
         $ Vincent V
         $ NicoTheDataSherpa
-
-******************************************************************************
-*                            - Prochaines étapes -                           *
-******************************************************************************
-
-* Test de l'API Lufthansa
-* Mettre en place la structure de données
-* Développer les modèles prédictifs
-* Déployer l'application et automatiser le monitoring 
