@@ -8,19 +8,27 @@ import functions_chargement as f_c
 
 # Téléchargement de la donnée
 flights_files = f_c.download_data(source='robikscube/flight-delay-dataset-20182022', format='.parquet')
-airports_files = f_c.download_data(source='maroofabdullah/airports-csv', format='.csv')
+airports_file = f_c.download_data(source='maroofabdullah/airports-csv', format='.csv')
 
-# Conservation des seules colonnes nécessaires
-airports = ''
-for i in flights_files:
-    df, error = f_t.get_flight_geo_info(fichier_vols=i, fichier_aeroports=airports)
+# Traitement des données aéroports et récupération du chemin fichier
+airports = f_t.airports_process(airports_file[0])
+
+# Traitement des données de vols et récupération des informations géographiques
+for flight in flights_files:
+    file_name = os.path.basename(flight)
+    print(f'Traitement du fichier {file_name}...')
+    df, error = f_t.get_flight_geo_info(fichier_vols=flight, fichier_aeroports=airports)
+    # Si une erreur est rencontrée, on ajoute les aéroports manquants et on relance le traitement
     if error:
-        print(f"Erreur lors du traitement du fichier {i}")
-        f_t.airports_get_missing(i, airports)
-        # Créer une requête API pour récupérer les aéroports manquants
+        print(f'Erreur lors du traitement du fichier {flight}, récupération des aéroports manquants...')
+        f_t.airports_add(flight, airports)
+        df, error = f_t.get_flight_geo_info(fichier_vols=flight, fichier_aeroports=airports)
 
-        # Créer une requête API pour récupérer l'altitude des aéroports manquants
-    
+    # Récupération du millésime des vols à partir de la colonne date
+    year = df['date'].dt.year[0]
+
+    # Enregistrement du DataFrame traité en format Parquet
+    df.to_parquet(os.path.join(flight, '..', 'processed', file_name))
 
 # Traitement des données et nettoyage des fichiers
 new_datas = [

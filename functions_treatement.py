@@ -7,7 +7,7 @@ import functions_lufthansa as f_l
 from typing import Any
 
 # Fonction de traitement d'un fichier d'aeroports (csv)
-def airports_process(airports_file: str) -> pd.DataFrame:
+def airports_process(airports_file: str) -> str:
     """
     Fonction pour traiter un fichier d'aéroports au format CSV.
     Cette fonction charge le fichier CSV, le nettoie et le transforme en DataFrame pandas.
@@ -18,7 +18,7 @@ def airports_process(airports_file: str) -> pd.DataFrame:
     ------------------
     :raises ValueError: Si le fichier n'existe pas ou n'est pas un fichier CSV valide.
     ------------------
-    :return: DataFrame pandas contenant les informations des aéroports.
+    :return: Chemin vers le fichier parquet contenant les informations des aéroports.
     """
     if not os.path.exists(airports_file):
         raise ValueError(f"Le fichier {airports_file} n'existe pas.")
@@ -30,11 +30,35 @@ def airports_process(airports_file: str) -> pd.DataFrame:
     df = df.drop_duplicates()  # Suppression des doublons
     df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city'])  # Suppression des lignes avec des valeurs manquantes
 
+    #Conservation des seules colonnes souhaitées
+    df = df[[
+        'iata', 'name',
+        'latitude', 'longitude', 'altitude',
+        'city', 'country', 'type',
+        'timezone', 'timezone_offset']]
+    
+    # Renommage des colonnes pour une meilleure lisibilité
+    df = df.rename(columns={
+        'latitude': 'lat',
+        'longitude': 'long',
+        'altitude': 'alt',
+        'timezone': 'tz',
+        'timezone_offset': 'utc'
+    })
 
+    # Dépôt du fichier traité dans le dossier 'processed'
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'processed')
+    if not os.path.exists(path):
+        os.makedirs(path)
+    file_name = 'airports_processed.parquet'
+    parquet_file = os.path.join(path, file_name)
+    df.to_parquet(parquet_file, index=False)
 
-    # Renommage des colonnes
-    #df = df.rename(columns=lambda x: x.strip().lower().replace(" ", "_"))
-    #return df
+    print(f"Fichier traité et enregistré sous : {parquet_file}")
+
+    # Retourne le chemin du fichier parquet traité
+    return parquet_file
+
 
 # Fonction pour ajouter un aéroport à un fichier parquet
 # Cette fonction prend en entrée le nom du fichier parquet, les informations de l'aéroport,
@@ -208,9 +232,9 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
 
     # Filtrage du DataFrame des aéroports
     airports_columns = [
-            'IATA', 'Latitude', 'Longitude',
-            'City', 'Country', 'Altitude',
-            'Timezone'
+            'iata', 'name', 'lat', 'long',
+            'city', 'country', 'alt',
+            'tz', 'utc'
     ]
     df_airports = df_airports.select(*airports_columns)
 
@@ -218,32 +242,36 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
     # pour éviter les conflits de noms lors de la jointure
     # '_o' pour l'aéroport de départ et '_d' pour l'aéroport d'arrivée
     airports_columns_renamed_o = {
-        'IATA': 'IATA_o',
-        'Latitude': 'lat_o',
-        'Longitude': 'long_o',
-        'City': 'ville_o',
-        'Country': 'pays_o',
-        'Altitude': 'alt_o',
-        'Timezone': 'utc_o'
+        'iata': 'iata_o',
+        'name': 'name_o',
+        'lat': 'lat_o',
+        'long': 'long_o',
+        'city': 'city_o',
+        'country': 'country_o',
+        'alt': 'alt_o',
+        'tz': 'tz_o',
+        'utc': 'utc_o'
     }
     airports_columns_renamed_d = {
-        'IATA': 'IATA_d',
-        'Latitude': 'lat_d',
-        'Longitude': 'long_d',
-        'City': 'ville_d',
-        'Country': 'pays_d',
-        'Altitude': 'alt_d',
-        'Timezone': 'utc_d'
+        'iata': 'iata_d',
+        'name': 'name_d',
+        'lat': 'lat_d',
+        'long': 'long_d',
+        'city': 'city_d',
+        'country': 'country_d',
+        'alt': 'alt_d',
+        'tz': 'tz_d',
+        'utc': 'utc_d'
     }
 
     # Création d'un df commun avec l'aéroport de départ et d'arrivée et les codes et points latitide/longitude
     df_flights_completed = df_flights.join(
         df_airports,
-        df_flights['o'] == df_airports['IATA'],
+        df_flights['o'] == df_airports['iata'],
         how='inner',
     ).withColumnsRenamed(airports_columns_renamed_o).join(
         df_airports,
-        df_flights['d'] == df_airports['IATA'],
+        df_flights['d'] == df_airports['iata'],
         how='inner'
     ).withColumnsRenamed(airports_columns_renamed_d)
     final_flight_count = df_flights_completed.count()  # Nombre de vols après traitement
