@@ -2,6 +2,7 @@ import pandas as pd
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
 import os
+from os.path import abspath, dirname, join
 from typing import Tuple
 import functions_lufthansa as f_l
 from typing import Any
@@ -35,7 +36,7 @@ def airports_process(airports_file: str) -> str:
         'iata', 'name',
         'latitude', 'longitude', 'altitude',
         'city', 'country', 'type',
-        'timezone', 'timezone_offset']]
+        'timezone', 'timezone_offset']] # type: ignore
     
     # Renommage des colonnes pour une meilleure lisibilité
     df = df.rename(columns={
@@ -47,13 +48,16 @@ def airports_process(airports_file: str) -> str:
     })
 
     # Dépôt du fichier traité dans le dossier 'processed'
-    path = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'processed')
+    path = join(abspath(dirname(__file__)), 'data', 'processed')
+
+    # Création du dossier 'processed' s'il n'existe pas
     if not os.path.exists(path):
         os.makedirs(path)
     file_name = 'airports_processed.parquet'
-    parquet_file = os.path.join(path, file_name)
+    parquet_file = join(path, file_name)
     df.to_parquet(parquet_file, index=False)
 
+    # Affichage du message de confirmation
     print(f"Fichier traité et enregistré sous : {parquet_file}")
 
     # Retourne le chemin du fichier parquet traité
@@ -154,7 +158,7 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # t
 
 # Création de la fonction de transformation des données de vols et d'aéroports
 def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.DataFrame, int]:
-    """
+    '''
     Fonction pour charger les données de vols et d'aéroports, 
     et créer un DataFrame avec les informations de départ et d'arrivée géographiques,
     retourne le dataframe pandas et dépose les données dans un fichier parquet.
@@ -175,7 +179,7 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
         'path/to/flights.parquet',
         'path/to/airports.parquet'
     )
-    """
+    '''
     error = 0
     spark = SparkSession.builder \
         .appName("AirLines") \
@@ -277,7 +281,7 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
     final_flight_count = df_flights_completed.count()  # Nombre de vols après traitement
 
     #Ecriture des résultats dans un fichier parquet
-    path = os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'processed')
+    path = join(abspath(join(dirname(__file__), '..')), 'data', 'processed')
     if not os.path.exists(path):
         os.makedirs(path)
     file_name = f'flights_completed_{year_val}.parquet'
@@ -289,11 +293,14 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
         error += 1
     print(message)
 
+    # Transfert spark --> pandas avant de fermer la session Spark 
+    df = df_flights_completed.toPandas()
+
     # Fermeture de la session Spark
     spark.stop()
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
-    return df_flights_completed.toPandas(), error
+    return df, error
 
 
 def process_flight_dataframe(parquet: str) -> pd.DataFrame:
