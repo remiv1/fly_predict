@@ -53,7 +53,7 @@ def airports_process(airports_file: str) -> str:
     # Création du dossier 'processed' s'il n'existe pas
     if not os.path.exists(path):
         os.makedirs(path)
-    file_name = 'airports_processed.parquet'
+    file_name = 'airports.parquet'
     parquet_file = join(path, file_name)
     df.to_parquet(parquet_file, index=False)
 
@@ -157,7 +157,7 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # t
     return lost_airports.tolist() # type: ignore
 
 # Création de la fonction de transformation des données de vols et d'aéroports
-def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.DataFrame, int]:
+def get_flight_geo_info(flights_file: str, airports_file: str) -> Tuple[pd.DataFrame, int]:
     '''
     Fonction pour charger les données de vols et d'aéroports, 
     et créer un DataFrame avec les informations de départ et d'arrivée géographiques,
@@ -183,12 +183,12 @@ def get_flight_geo_info(fichier_vols: str, fichier_aeroports: str) -> Tuple[pd.D
     error = 0
     spark = SparkSession.builder \
         .appName("AirLines") \
-        .config("spark.master", "local[*]") \
+        .master('local[*]') \
         .getOrCreate()
 
     # Chargement des données
-    df_flights = spark.read.parquet(fichier_vols)
-    df_airports = spark.read.parquet(fichier_aeroports)
+    df_flights = spark.read.parquet(flights_file)
+    df_airports = spark.createDataFrame(airports_file)
 
     # récupération de l'année à partir de la colonne 'FlightDate'
     df_flights = df_flights.withColumn('FlightDate', to_date(col('FlightDate')))

@@ -7,7 +7,7 @@ Création des données
 - [X] Documenter les sources de données et leur structure
 - [X] Refaire le fichier de données 2018
 Nettoyage des données
-- [ ] Supprimer les doublons dans le fichier de données
+- [X] Supprimer les doublons dans le fichier de données
 - [X] Vérifier les valeurs manquantes et les traiter
 - [ ] Normaliser les formats de date et d'heure
 - [ ] Convertir les chaînes de caractères en minuscules

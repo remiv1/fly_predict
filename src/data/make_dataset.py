@@ -17,12 +17,12 @@ airports = f_t.airports_process(airports_file[0])
 for flight in flights_files:
     file_name = os.path.basename(flight)
     print(f'Traitement du fichier {file_name}...')
-    df, error = f_t.get_flight_geo_info(fichier_vols=flight, fichier_aeroports=airports)
+    df, error = f_t.get_flight_geo_info(flights_file=flight, airports_file=airports)
     # Si une erreur est rencontrée, on ajoute les aéroports manquants et on relance le traitement
     if error:
         print(f'Erreur lors du traitement du fichier {flight}, récupération des aéroports manquants...')
         f_t.airports_add(flight, airports)
-        df, error = f_t.get_flight_geo_info(fichier_vols=flight, fichier_aeroports=airports)
+        df, error = f_t.get_flight_geo_info(flights_file=flight, airports_file=airports)
 
     # Récupération du millésime des vols à partir de la colonne date
     year = df['date'].dt.year[0]
@@ -39,7 +39,7 @@ new_datas = [
     'flights_completed_2022.parquet'
 ]
 for i in new_datas:
-    df, error = f_t.get_flight_geo_info(fichier_vols=i, fichier_aeroports=airports)
+    df, error = f_t.get_flight_geo_info(flights_file=i, airports_file=airports)
     if error:
         print(f"Erreur lors du traitement du fichier {i}")
     else:
