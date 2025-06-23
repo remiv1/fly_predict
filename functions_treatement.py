@@ -69,7 +69,7 @@ def airports_process(airports_file: str) -> str:
 # et ajoute une nouvelle entrée pour l'aéroport dans le fichier parquet.
 
 # Ajout d'aéroports au fichier parquet en fonction des codes IATA par liste
-def airports_add(flights_parquet: str, airports_parquet: str) -> None:
+def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
     """
     Ajoute une liste d'aéroports à un fichier parquet existant.
     Cette fonction charge un fichier parquet contenant des informations sur les aéroports,
@@ -92,46 +92,46 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> None:
     #Trouver la liste des aéroports manquants dans le fichier des aéroports
     lost_airports = airports_get_missing(flights_file=flights_parquet, airport_file=airports_parquet)
 
-    # Récupération de l'ID maximum des aéroports existants
-    if not df_airports.empty:   # type: ignore
-        max_airport_id: int = int(df_airports['AirportID'].max())   # type: ignore
-    else:
-        max_airport_id = 0
-
     # Ajout des aéroports manquants s'il y en a
     if len(lost_airports) != 0:
         new_airports, airports_unknown = f_l.get_airports(lost_airports)
-        # Retour d'erreur si des aéroports n'ont pas pu être trouvés
+        # suppression des lignes contenant des aéroports inconnus
         if any(airport.strip() for airport in airports_unknown):
-            raise ValueError(
-                f"Les aéroports suivants n'ont pas pu être trouvés : {', '.join(airports_unknown)}"
-            )   
-        # Traitement des nouveaux aéroports trouvés
-        for airport in new_airports:
-            datas: dict[str, Any] = {
-                'AirportID': max_airport_id + 1,    # type: ignore
-                'IATA': airport['IATA'],  # type: ignore  # Code IATA de l'aéroport
-                'Name': airport['Name'],  # type: ignore  # Nom de l'aéroport
-                'ICAO': airport['ICAO'],  # type: ignore  # ICAO de l'aéroport
-                'Latitude': airport['Latitude'],  # type: ignore  # Latitude de l'aéroport
-                'Longitude': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
-                'City': airport['City'],  # type: ignore  # Ville de l'aéroport
-                'Country': airport['Country'],  # type: ignore  # Pays de l'aéroport
-                'Altitude': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
-                'Timezone': airport['Timezone'],  # type: ignore  # Fuseau horaire de l'aéroport
-                'DST': airport['DST'],  # type: ignore  # DST de l'aéroport
-                'Type': airport['Type'],  # type: ignore  # Type de l'aéroport
-                'TzDatabaseTimeZone': airport['TzDatabaseTimeZone']  # type: ignore  # Fuseau horaire de la base de données
-            }
+            print(f"Les aéroports suivants sont inconnus, ils ne seront pas traités : {airports_unknown}")
+            return_value: bool = False
+        else:
+            return_value: bool = True
 
-            # Ajout des données de l'aéroport au DataFrame
-            df_airports = pd.concat(
-                [df_airports, pd.DataFrame([datas])],
-                ignore_index=True
-            )
-            max_airport_id += 1
-        # Enregistrement du DataFrame mis à jour dans le fichier parquet
-        df_airports.to_parquet(airports_parquet)
+        # Traitement des nouveaux aéroports trouvés
+        print(f"Nombre d'aéroports manquants trouvés : {len(new_airports)}")
+        print(len(new_airports), "aéroports trouvés dans l'API Lufthansa.")
+        if len(new_airports) != 0:
+            for airport in new_airports:
+                datas: dict[str, Any] = {
+                    'iata': airport['IATA'],  # type: ignore  # Code IATA de l'aéroport
+                    'name': airport['Name'],  # type: ignore  # Nom de l'aéroport
+                    'lat': airport['Latitude'],  # type: ignore  # Latitude de l'aéroport
+                    'long': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
+                    'city': airport['City'],  # type: ignore  # Ville de l'aéroport
+                    'country': airport['Country'],  # type: ignore  # Pays de l'aéroport
+                    'alt': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
+                    'utc': airport['Timezone'],  # type: ignore  # Fuseau horaire de l'aéroport
+                    'type': airport['Type'],  # type: ignore  # Type de l'aéroport
+                    'tz': airport['TzDatabaseTimeZone']  # type: ignore  # Fuseau horaire de la base de données
+                }
+
+                # Ajout des données de l'aéroport au DataFrame
+                df_airports = pd.concat(
+                    [df_airports, pd.DataFrame([datas])],
+                    ignore_index=True
+                )
+            # Enregistrement du DataFrame mis à jour dans le fichier parquet
+            df_airports.to_parquet(airports_parquet)
+    else:
+        print("Aucun aéroport manquant à ajouter.")
+        return_value: bool = True
+    
+    return return_value
 
 # Récupération des aéroports manquants dans le fichier de vols et dans le fichier des aéroports
 def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # type: ignore
@@ -152,12 +152,12 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # t
     df_airports = pd.read_parquet(airport_file)
 
     # Récupérer les aéroports manquants
-    lost_airports = df_flights[~df_flights['Origin'].isin(df_airports['IATA'])]['Origin'].unique() # type: ignore
+    lost_airports = df_flights[~df_flights['Origin'].isin(df_airports['iata'])]['Origin'].unique() # type: ignore
     print(f"Nombre d'aéroports manquants : {len(lost_airports)}") # type: ignore
     return lost_airports.tolist() # type: ignore
 
 # Création de la fonction de transformation des données de vols et d'aéroports
-def get_flight_geo_info(flights_file: str, airports_file: str) -> Tuple[pd.DataFrame, int]:
+def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = True) -> Tuple[pd.DataFrame, bool]:
     '''
     Fonction pour charger les données de vols et d'aéroports, 
     et créer un DataFrame avec les informations de départ et d'arrivée géographiques,
@@ -180,7 +180,6 @@ def get_flight_geo_info(flights_file: str, airports_file: str) -> Tuple[pd.DataF
         'path/to/airports.parquet'
     )
     '''
-    error = 0
     spark = SparkSession.builder \
         .appName("AirLines") \
         .master('local[*]') \
@@ -188,7 +187,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str) -> Tuple[pd.DataF
 
     # Chargement des données
     df_flights = spark.read.parquet(flights_file)
-    df_airports = spark.createDataFrame(airports_file)
+    df_airports = spark.read.parquet(airports_file)
 
     # récupération de l'année à partir de la colonne 'FlightDate'
     df_flights = df_flights.withColumn('FlightDate', to_date(col('FlightDate')))
@@ -280,21 +279,28 @@ def get_flight_geo_info(flights_file: str, airports_file: str) -> Tuple[pd.DataF
     ).withColumnsRenamed(airports_columns_renamed_d)
     final_flight_count = df_flights_completed.count()  # Nombre de vols après traitement
 
-    #Ecriture des résultats dans un fichier parquet
+    # Création du chemin pour enregistrer le fichier parquet
     path = join(abspath(join(dirname(__file__), '..')), 'data', 'processed')
     if not os.path.exists(path):
         os.makedirs(path)
     file_name = f'flights_completed_{year_val}.parquet'
-    df_flights_completed.repartition(4).write.mode('overwrite').parquet(os.path.join(path, file_name))
+    file_path = os.path.join(dirname(__file__), 'data', 'processed', file_name)
+    df_flights_completed.repartition(4).write.mode('overwrite').parquet(file_path)
+    print(f"Fichier traité et enregistré sous : {file_path}")
+
+    # Vérification de l'absence de pertes de données
     if initial_flight_count == final_flight_count:
         message = f'Le nombre de vols traités est le même : {initial_flight_count} vols.'
+        df = pd.read_parquet(file_path)  # relecture du fichier parquet pour le retourner en DataFrame pandas
+        error = False  # Pas d'erreur
     else:
-        message = f'Le nombre de vols traités est différent : {initial_flight_count} vols au début du traitement, {final_flight_count} vols à l\'arrivée.'
-        error += 1
-    print(message)
+        message = f'Attention, le nombre de vols traités a changé : \n -- {initial_flight_count} vols avant traitement,\n -- {final_flight_count} vols après traitement.'
+        df = pd.read_parquet(file_path)  # retour du DF qui sera retraité par la suite
+        if error:
+            error = True
 
-    # Transfert spark --> pandas avant de fermer la session Spark 
-    df = df_flights_completed.toPandas()
+    # Affichage du message de confirmation
+    print(message)
 
     # Fermeture de la session Spark
     spark.stop()

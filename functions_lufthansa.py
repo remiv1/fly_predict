@@ -85,6 +85,7 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
 
     # Filtrer les entrées vides et convertir en majuscules les autres
     iatas = [iata.upper() for iata in iatas if iata]
+    print(f"Récupération des aéroports pour les IATA suivants : {iatas}")
 
     #Création de batchs de travail pour éviter de surcharger l'API
     if len(iatas) > 5:
@@ -105,26 +106,20 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
                 data.append({
                         'IATA': data_list.get('AirportCode', '0'),
                         'Name': data_list.get('Names', {}).get('Name', [])[0].get('$', '0'),
-                        'ICAO': '0',
                         'Latitude': data_list.get('Position', {}).get('Coordinate', {}).get('Latitude', '0'),
                         'Longitude': data_list.get('Position', {}).get('Coordinate', {}).get('Longitude', '0'),
                         'City': data_list.get('CityCode', '0'),
                         'Country': data_list.get('CountryCode', '0'),
                         'Timezone': data_list.get('UtcOffset', '0'),
-                        'DST': '0',
                         'Type': data_list.get('LocationType', '0'),
                         'TzDatabaseTimeZone': data_list.get('TimeZoneId', '0')
                 })
+                data[-1]['Altitude'] = f_m.get_altitude(data[-1]['Latitude'], data[-1]['Longitude'])
                 data_empty.append('')
             else:
                 print(f"Erreur: {response.status_code}, {response.text}")
-                data.append({'error': response.status_code, 'message': response.text})
                 data_empty.append(iata)
         time.sleep(1)  # Pause pour éviter de surcharger l'API
-
-    #récupération des données d'altitude avec Open-Elevation API
-    for iata in data:
-        iata['altitude'] = f_m.get_altitude(iata['Latitude'], iata['Longitude'])
 
     # Retourner les données et les codes IATA pour lesquels aucune donnée n'a été trouvée
     return data, data_empty
