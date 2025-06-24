@@ -29,7 +29,7 @@ def airports_process(airports_file: str) -> str:
         raise ValueError(f"Le fichier {airports_file} est vide.")
 
     df = df.drop_duplicates()  # Suppression des doublons
-    df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city'])  # Suppression des lignes avec des valeurs manquantes
+    df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city']) # type: ignore  # Suppression des lignes avec des valeurs manquantes
 
     #Conservation des seules colonnes souhaitées
     df = df[[
