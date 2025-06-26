@@ -11,7 +11,7 @@ Nettoyage des données
 - [X] Vérifier les valeurs manquantes et les traiter
 - [ ] Normaliser les formats de date et d'heure
 - [ ] Convertir les chaînes de caractères en minuscules
-- [ ] Supprimer les espaces inutiles dans les champs de texte
+- [X] Supprimer les espaces inutiles dans les champs de texte
 - [ ] Vérifier les types de données pour chaque colonne
 - [ ] Convertir les colonnes numériques en types appropriés
 - [ ] Traiter les valeurs aberrantes dans les données numériques
