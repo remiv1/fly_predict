@@ -24,7 +24,7 @@ data_raw_path = join(abspath(join(os.path.dirname(__file__),'..','..')), 'data',
 data_processed_path = join(abspath(join(os.path.dirname(__file__),'..','..')), 'data', 'processed')
 
 # Vérification de l'existence du fichier des aéroports traités sinon, on le crée à partir du CSV si oui, on charge le fichier Parquet existant
-if not join(data_processed_path, 'airports.parquet'):
+if not os.path.exists(join(data_processed_path, 'airports.parquet')):
     airports_csv = join(data_raw_path, 'airport.csv')
     airports = f_t.airports_process(airports_csv)
 else:
