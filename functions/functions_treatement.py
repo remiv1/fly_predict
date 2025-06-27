@@ -310,6 +310,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
     # Fermeture de la session Spark
     spark.stop()
+    print("Session Spark fermée.")
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
     return df, error, file_path
@@ -367,8 +368,18 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
 
     df.info()
 
-    #Envoi de la DataFrame nettoyée dans un fichier parquet
-    df.to_parquet(parquet)
+    #Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
+    if 'immat' in df.columns:
+        df['immat'] = df['immat'].astype(str)
+
+    #Envoi de la DataFrame nettoyée dans un fichier parquet avec gestion d'erreur explicite    
+    try:
+        output_path = parquet.replace(".parquet", "_processed.parquet")
+        df.to_parquet(output_path, engine='pyarrow')
+        print(f"Parquet écrit avec succès dans : {output_path}")
+    except Exception as e:
+        print(f"Erreur lors de l'écriture du parquet : {e}")
+        raise
 
     #Retour de la fonction
     return df
