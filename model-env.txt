@@ -6,6 +6,9 @@ API_SECRET=secret_api_lufthansa
 # API Open-Elevation
 GEO_API_URL=https://api.open-elevation.com/api/v1/lookup
 
+# API Open-Meteo
+METEO_API_URL=https://archive-api.open-meteo.com/v1/archive
+
 # API Kaggle
 KAGGLE_API_USERNAME=username
 KAGGLE_API_SECRET=secret_api_kaggle

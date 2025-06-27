@@ -6,7 +6,27 @@ from retry_requests import retry # type: ignore
 from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
+from logs import log
 
+DATA_LOG = 'data.log'
+
+def int_to_time(hhmm: int) -> pd.Timedelta:
+    '''
+    Récupère une durée au format HHMM et la convertit en pd.Timedelta.
+    ---------------
+    :param hhmm: Durée au format HHMM (ex: 1230 pour 12h30)
+    :type hhmm: int
+    ---------------
+    :return: Durée convertie en pd.Timedelta
+    :rtype: pd.Timedelta
+    ---------------
+    Exemple:
+    >>> int_to_time(1230)
+    Timedelta('0 days 12:30:00')
+    '''
+    hh = hhmm // 100
+    mm = hhmm % 100
+    return pd.Timedelta(hours=hh, minutes=mm)
 
 def get_altitude(latitude: float, longitude: float) -> float:
     '''
@@ -26,6 +46,7 @@ def get_altitude(latitude: float, longitude: float) -> float:
 
     url: str = os.getenv('GEO_API_URL') # type: ignore
     if not url:
+        log("La variable d'environnement GEO_API_URL n'est pas définie.", DATA_LOG)
         raise ValueError("La variable d'environnement GEO_API_URL n'est pas définie.")
     params: dict[str, str] = {
         "locations": f"{latitude},{longitude}"
@@ -40,8 +61,10 @@ def get_altitude(latitude: float, longitude: float) -> float:
             elevation_feet = elevation_meters * 3.28084
             return elevation_feet
         else:
+            log(f"Aucune donnée d'altitude trouvée pour les coordonnées {latitude}, {longitude}.", DATA_LOG)
             raise ValueError("No elevation data found for the given coordinates.")
     else:
+        log(f"Erreur lors de la récupération des données d'altitude : {response.status_code} - {response.text}", DATA_LOG)
         raise ValueError(f"Error fetching elevation data: {response.status_code} - {response.text}")
 
 def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:
@@ -64,11 +87,10 @@ def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.D
     hour = datetime.strptime(hour, '%H:%M:%S') # type: ignore
     hour = hour.replace(minute=0, second=0) + timedelta(hours=1) if hour.minute >= 30 else hour.replace(minute=0, second=0) # type: ignore
     hour = hour.strftime('%H:%M:%S')    # type: ignore
-    print(f"Fetching weather data for {latitude}, {longitude} on {date} at {hour}")
 
     # Make sure all required weather variables are listed here
     # The order of variables in hourly or daily is important to assign them correctly below
-    url = "https://archive-api.open-meteo.com/v1/archive"
+    URL_METEO = os.getenv('METEO_API_URL')
     params: dict[str, Any] = {
         "latitude": latitude,
         "longitude": longitude,
@@ -85,7 +107,7 @@ def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.D
             "soil_temperature_0_to_7cm"
         ]
     }
-    responses = openmeteo.weather_api(url, params=params)   # type: ignore
+    responses = openmeteo.weather_api(URL_METEO, params=params)   # type: ignore
 
     # Process first location. Add a for-loop for multiple locations or weather models
     response = responses[0]

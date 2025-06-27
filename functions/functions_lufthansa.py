@@ -3,12 +3,13 @@ import os
 from dotenv import load_dotenv # type: ignore
 import time
 from typing import Any
-import functions_meteo as f_m
-from pprint import pprint
+from functions import functions_time_weather as f_tw
+from logs import log
 
+DATA_LOG = 'data.log'
 
 def get_lufthansa_access_token() -> str:
-    """
+    '''
     Récupère un token d'accès pour l'API Lufthansa.
     -----------------
     Parameters:
@@ -21,7 +22,7 @@ def get_lufthansa_access_token() -> str:
     Returns:
     str --> Le token d'accès pour l'API Lufthansa.
     -----------------
-    """
+    '''
     # Charger les variables d'environnement depuis le fichier .env
     load_dotenv()
 
@@ -60,7 +61,7 @@ def get_lufthansa_access_token() -> str:
         )
 
 def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
-    """
+    '''
     Récupère la liste des aéroports depuis l'API Lufthansa.
     -----------------
     Parameters:
@@ -70,7 +71,7 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
     tuple[list[Any], list[str]] --> 
         - data : Liste des données des aéroports récupérés.
         - data_empty : Liste des codes IATA pour lesquels aucune donnée n'a été trouvée.
-    """
+    '''
     # Récupération du token d'accès
     token: str = get_lufthansa_access_token()
 
@@ -85,7 +86,7 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
 
     # Filtrer les entrées vides et convertir en majuscules les autres
     iatas = [iata.upper() for iata in iatas if iata]
-    print(f"Récupération des aéroports pour les IATA suivants : {iatas}")
+    log(f"Récupération des aéroports pour les IATA suivants : {iatas}", DATA_LOG)
 
     #Création de batchs de travail pour éviter de surcharger l'API
     if len(iatas) > 5:
@@ -102,7 +103,6 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
             response = requests.get(url, headers=headers)
             if response.status_code == 200:
                 data_list = response.json().get('AirportResource', {}).get('Airports', {}).get('Airport', {})
-                pprint(data_list)
                 data.append({
                         'IATA': data_list.get('AirportCode', '0'),
                         'Name': data_list.get('Names', {}).get('Name', [])[0].get('$', '0'),
@@ -114,10 +114,10 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
                         'Type': data_list.get('LocationType', '0'),
                         'TzDatabaseTimeZone': data_list.get('TimeZoneId', '0')
                 })
-                data[-1]['Altitude'] = f_m.get_altitude(data[-1]['Latitude'], data[-1]['Longitude'])
+                data[-1]['Altitude'] = f_tw.get_altitude(data[-1]['Latitude'], data[-1]['Longitude'])
                 data_empty.append('')
             else:
-                print(f"Erreur: {response.status_code}, {response.text}")
+                log(f'Erreur lors de la récupération de l\'aéroport {iata}: \n{response.status_code}, {response.text}', DATA_LOG)
                 data_empty.append(iata)
         time.sleep(1)  # Pause pour éviter de surcharger l'API
 

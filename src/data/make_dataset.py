@@ -1,63 +1,64 @@
-import sys
-import os
-from os.path import join, abspath
+from os import makedirs
+from os.path import join as join_os, abspath, basename, dirname, exists as exists_os
 import pandas as pd
-import logging
+from functions import functions_treatement as f_t
+from functions import functions_chargement as f_c
+from logs import log
 
-logging.basicConfig(
-    filename='data_log.log',
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
+# Création d'un log de départ
+DATA_LOG = 'data.log'
+log('Début du traitement des données', DATA_LOG)
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+#Création du dossier de données si il n'existe pas
+data_dir = join_os(abspath(join_os(dirname(__file__),'..','..')), 'data')
+if not exists_os(data_dir):
+    makedirs(data_dir)
+    # Création du fichier d'initialisation pour le dossier data
+    with open(join_os(data_dir, '__init__.py'), 'w') as f:
+        f.write('# Dossier de donnees pour le projet Airlines\n')
 
-import functions_treatement as f_t
-import functions_chargement as f_c
+import data
+
+data_path = dirname(data.__file__)
 
 # Téléchargement de la donnée
 flights_files = f_c.download_data(source='robikscube/flight-delay-dataset-20182022', format='.parquet')
 airports_file = f_c.download_data(source='maroofabdullah/airports-csv', format='.csv')
 
 # Chemins des données brutes et traitées
-data_raw_path = join(abspath(join(os.path.dirname(__file__),'..','..')), 'data', 'raw')
-data_processed_path = join(abspath(join(os.path.dirname(__file__),'..','..')), 'data', 'processed')
+data_raw_path = join_os(data_path, 'raw')
+data_processed_path = join_os(data_path, 'processed')
 
 # Vérification de l'existence du fichier des aéroports traités sinon, on le crée à partir du CSV si oui, on charge le fichier Parquet existant
-if not join(data_processed_path, 'airports.parquet'):
-    airports_csv = join(data_raw_path, 'airport.csv')
+if not exists_os(join_os(data_processed_path, 'airports.parquet')):
+    airports_csv = join_os(data_raw_path, 'airport.csv')
     airports = f_t.airports_process(airports_csv)
+    log(f'Fichier airports.csv traité et enregistré dans {join_os(data_processed_path, "airports.parquet")}', DATA_LOG)
 else:
-    airports = join(data_processed_path, 'airports.parquet')
+    airports = join_os(data_processed_path, 'airports.parquet')
 
+new_datas_path: list[str] = []
 # Traitement des données de vols et récupération des informations géographiques
 for flight in flights_files:
     error = True
     while error:
-        file_name = os.path.basename(flight)
-        print(f'Traitement du fichier {file_name}...')
-        df, error = f_t.get_flight_geo_info(flights_file=flight, airports_file=airports)
-        print(f'erreurs rencontrées : {error}')
-
+        file_name = basename(flight)
+        log(f'Traitement du fichier {file_name}...', DATA_LOG)
+        df, error, file_path = f_t.get_flight_geo_info(flights_file=flight, airports_file=airports)
+        log(f'erreurs rencontrées : {error}', DATA_LOG)
+        new_datas_path.append(file_path)
         # Si une erreur est rencontrée, on ajoute les aéroports manquants et on relance le traitement
         if error:
-            print(f'Erreur lors du traitement du fichier {flight}, récupération des aéroports manquants...')
+            log(f'Erreur lors du traitement du fichier {flight}, récupération des aéroports manquants...', DATA_LOG)
             aa = f_t.airports_add(flight, airports)
             if not aa:
-                logging.warning(f'Erreur lors de l\'ajout des aéroports manquants pour le fichier {flight}.\nLes aéroports sont absents dans la base Lufthansa.\nLes lignes en question ont été supprimées.')
+                log(f'Erreur lors de l\'ajout des aéroports manquants pour le fichier {flight}.\nLes aéroports sont absents dans la base Lufthansa.\nLes lignes en question ont été supprimées.', DATA_LOG)
                 break
 
-print('Traitement des données de vols terminé.')
+log('Traitement des données de vols terminé.', DATA_LOG)
 
 # Traitement des données et nettoyage des fichiers
-new_datas = [
-    'flights_completed_2018.parquet',
-    'flights_completed_2019.parquet',
-    'flights_completed_2020.parquet',
-    'flights_completed_2021.parquet',
-    'flights_completed_2022.parquet'
-]
 
-for data in new_datas:
+'''for data in new_datas_path:
     # Prétraitement des données
-    df: pd.DataFrame = f_t.process_flight_dataframe(join(data_processed_path, data))
+    df: pd.DataFrame = f_t.process_flight_dataframe(data)'''
