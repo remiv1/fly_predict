@@ -371,6 +371,11 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     #Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
     if 'immat' in df.columns:
         df['immat'] = df['immat'].astype(str)
+    
+    #Conversion des chaînes de caractères en minuscules   
+    str_cols = df.select_dtypes(include='object').columns
+    for col in str_cols:
+        df[col] = df[col].astype(str).str.lower()
 
     #Envoi de la DataFrame nettoyée dans un fichier parquet avec gestion d'erreur explicite    
     try:
