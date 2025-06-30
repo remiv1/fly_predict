@@ -26,7 +26,7 @@ class Tokens(Base):
     '''
 
     #Déclaration de la tables et de ses attributs
-    __tablename__ = 'tokens'
+    __tablename__ = '90_tokens'
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
     type_token = Column(String(50), nullable=False)

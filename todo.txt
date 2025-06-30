@@ -10,13 +10,12 @@ Nettoyage des données
 - [X] Supprimer les doublons dans le fichier de données
 - [X] Vérifier les valeurs manquantes et les traiter
 - [X] Normaliser les formats de date et d'heure
-- [ ] Convertir les chaînes de caractères en minuscules
+- [X] Convertir les chaînes de caractères en minuscules
 - [X] Supprimer les espaces inutiles dans les champs de texte
 - [X] Vérifier les types de données pour chaque colonne
 - [X] Convertir les colonnes numériques en types appropriés
-- [ ] Traiter les valeurs aberrantes dans les données numériques
-- [ ] Encoder les variables catégorielles si nécessaire
-- [ ] Sauvegarder le fichier nettoyé dans un nouveau format (parquet)
+- [X] Traiter les valeurs aberrantes dans les données numériques
+- [X] Sauvegarder le fichier nettoyé dans un nouveau format (parquet)
 - [X] Vérifier l'intégrité des données après nettoyage
 - [ ] Mettre à jour le fichier de documentation avec les modifications apportées
 - [ ] Effectuer une revue de code pour les scripts de nettoyage

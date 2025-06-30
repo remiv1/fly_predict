@@ -1,4 +1,6 @@
 import pandas as pd
+import numpy as np
+from datetime import timedelta
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
 from os import makedirs
@@ -13,18 +15,28 @@ DATA_LOG = 'data.log'
 
 # Fonction de traitement d'un fichier d'aeroports (csv)
 def airports_process(airports_file: str) -> str:
-    """
-    Fonction pour traiter un fichier d'aéroports au format CSV.
-    Cette fonction charge le fichier CSV, le nettoie et le transforme en DataFrame pandas.
-    Elle supprime les doublons et les lignes avec des valeurs manquantes,
-    et renomme les colonnes pour une meilleure lisibilité.
-    ------------------
+    '''
+    Traite un fichier CSV d'aéroports pour le convertir en fichier parquet.
+    -------------------
     :param airports_file: Chemin vers le fichier CSV des aéroports.
-    ------------------
-    :raises ValueError: Si le fichier n'existe pas ou n'est pas un fichier CSV valide.
-    ------------------
+    -------------------
+    :raises ValueError: Si le fichier n'existe pas ou est vide.
+    -------------------
+    colonnes conservées :
+        - iata: Code IATA de l'aéroport
+        - name: Nom de l'aéroport
+        - lat: Latitude de l'aéroport
+        - long: Longitude de l'aéroport
+        - alt: Altitude de l'aéroport
+        - city: Ville de l'aéroport
+        - country: Pays de l'aéroport
+        - type: Type de l'aéroport
+        - tz: Fuseau horaire de l'aéroport
+        - utc: Décalage horaire de l'aéroport
+    -------------------
     :return: Chemin vers le fichier parquet contenant les informations des aéroports.
-    """
+    -------------------
+    '''
     if not exists_os(airports_file):
         raise ValueError(f"Le fichier {airports_file} n'existe pas.")
 
@@ -59,14 +71,14 @@ def airports_process(airports_file: str) -> str:
     if not exists_os(path):
         makedirs(path)
     file_name = 'airports.parquet'
-    parquet_file = join_os(path, file_name)
-    df.to_parquet(parquet_file, index=False)
+    parquet_file_name = join_os(path, file_name)
+    df.to_parquet(parquet_file_name, index=False)
 
     # Affichage du message de confirmation
-    log(f"Fichier traité et enregistré sous : {parquet_file}", DATA_LOG)
+    log(f"Fichier traité et enregistré sous : {parquet_file_name}", DATA_LOG)
 
     # Retourne le chemin du fichier parquet traité
-    return parquet_file
+    return parquet_file_name
 
 
 # Fonction pour ajouter un aéroport à un fichier parquet
@@ -75,13 +87,15 @@ def airports_process(airports_file: str) -> str:
 
 # Ajout d'aéroports au fichier parquet en fonction des codes IATA par liste
 def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
-    """
+    '''
     Ajoute une liste d'aéroports à un fichier parquet existant.
     Cette fonction charge un fichier parquet contenant des informations sur les aéroports,
     ainsi qu'un fichier parquet contenant des informations sur les vols.
     Elle identifie les aéroports manquants dans le fichier des aéroports
     en comparant les codes IATA présents dans le fichier des vols.
     Si des aéroports manquants sont trouvés, elle les récupère via l'API Lufthansa
+    récupère les altitudes par l'API Open Elevation,
+    traite les données des aéroports manquants,
     et les ajoute au fichier parquet des aéroports.
     ------------------
     :param flights_parquet: Chemin vers le fichier parquet des vols.
@@ -91,7 +105,7 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
     ------------------
     :return: bool
         - True si des aéroports ont été ajoutés avec succès,
-    """
+    '''
     # Charger le fichier parquet existant
     df_airports = pd.read_parquet(airports_parquet)
 
@@ -103,7 +117,7 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
         new_airports, airports_unknown = f_l.get_airports(lost_airports)
         # suppression des lignes contenant des aéroports inconnus
         if any(airport.strip() for airport in airports_unknown):
-            log(f"Les aéroports suivants sont inconnus, ils ne seront pas traités : {airports_unknown}", DATA_LOG)
+            log(f'Les aéroports suivants sont inconnus, ils ne seront pas traités : {airports_unknown}', DATA_LOG)
             return_value: bool = False
         else:
             return_value: bool = True
@@ -145,10 +159,10 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]: # t
     Cette fonction charge les fichiers parquet des vols et des aéroports,
     identifie les aéroports présents dans le fichier de vols mais absents dans le fichier aéroports,
     et retourne une liste des codes IATA de ces aéroports manquants.
-
+    ------------------
     :param flights_file: Chemin vers le fichier parquet des vols.
     :param airport_file: Chemin vers le fichier parquet des aéroports.
-
+    ------------------
     :return: Liste des codes IATA des aéroports manquants.
     :rtype: list
     '''
@@ -172,13 +186,50 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     :param fichier_aeroports: Chemin vers le fichier parquet des aéroports
     :type fichier_vols: str
     :type fichier_aeroports: str
-    -----
+    ------------------
     Création de fichier flights_completed_<year>.parquet
-    -----
+    Colonnes conservées :
+        - date: Date du vol
+        - jour_semaine: Jour de la semaine du vol
+        - o: Code IATA de l'aéroport de départ
+        - d: Code IATA de l'aéroport d'arrivée
+        - annule: Indicateur si le vol est annulé (1) ou non (0)
+        - detourne: Indicateur si le vol est détourné (1) ou non (0)
+        - depart_prevu: Heure de départ prévue (format HHMM)
+        - arrivee_prevue: Heure d'arrivée prévue (format HHMM)
+        - depart: Heure de départ réelle (format HHMM)
+        - arrivee: Heure d'arrivée réelle (format HHMM)
+        - distance: Distance du vol en miles
+        - cie_marketing: Code IATA de la compagnie aérienne de marketing
+        - cie_operante: Code IATA de la compagnie aérienne opérante
+        - immat: Numéro d'immatriculation de l'avion
+        - tps_avant_decollage: Temps avant le décollage (en minutes)
+        - tps_apres_atterrissage: Temps après l'atterrissage (en minutes)
+        - heure_decollage: Heure de décollage (format HHMM)
+        - heure_atterrissage: Heure d'atterrissage (format HHMM)
+        - iata_o: Code IATA de l'aéroport de départ (détails géographiques)
+        - name_o: Nom de l'aéroport de départ
+        - lat_o: Latitude de l'aéroport de départ
+        - long_o: Longitude de l'aéroport de départ
+        - city_o: Ville de l'aéroport de départ
+        - country_o: Pays de l'aéroport de départ
+        - alt_o: Altitude de l'aéroport de départ
+        - tz_o: Fuseau horaire de l'aéroport de départ
+        - utc_o: Décalage horaire de l'aéroport de départ
+        - iata_d: Code IATA de l'aéroport d'arrivée (détails géographiques)
+        - name_d: Nom de l'aéroport d'arrivée
+        - lat_d: Latitude de l'aéroport d'arrivée
+        - long_d: Longitude de l'aéroport d'arrivée
+        - city_d: Ville de l'aéroport d'arrivée
+        - country_d: Pays de l'aéroport d'arrivée
+        - alt_d: Altitude de l'aéroport d'arrivée
+        - tz_d: Fuseau horaire de l'aéroport d'arrivée
+        - utc_d: Décalage horaire de l'aéroport d'arrivée
+    ------------------
     :return: DataFrame contenant les informations de vols avec les détails géographiques des aéroports
-    :return: si retour 0, pas d'erreur, si retour 1, erreur
+    :return: byte si retour 0, pas d'erreur, si retour 1, erreur
     :rtype: Tuple[pd.DataFrame, bytes]
-    -----
+    ------------------
     Exemple d'utilisation :
     df_flights_completed = donnes_vol_depart_arrivee_geo(
         'path/to/flights.parquet',
@@ -317,9 +368,12 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
 
 def process_flight_dataframe(parquet: str) -> pd.DataFrame:
-    
-    #Lecture du fichier parquet avec pandas
+
+    # Lecture du fichier parquet avec pandas
     df: pd.DataFrame = pd.read_parquet(parquet)
+
+    # Nombre d'entrées avant le traitement
+    _initial_count = df.shape[0]
 
     # Création d'une variable de comparaison pour les doublons
     _colonnes_comparaison: list[str] = ['date', 'o', 'd', 'depart_prevu', 'arrivee_prevue', 'immat']
@@ -363,28 +417,87 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     # Création d'une colonne 'jumeau' pour indiquer les vols 'code-share' au modèle
     df['jumeau'] = df.duplicated(subset=_colonnes_comparaison, keep=False)  # type: ignore
 
-    #Suppression des dernières lignes avec des NaNs (en général 0 à 5 lignes)
+    # Suppression des dernières lignes avec des NaNs (en général 0 à 5 lignes)
     df = df.dropna() # type: ignore
 
-    df.info()
-
-    #Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
+    # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
     if 'immat' in df.columns:
         df['immat'] = df['immat'].astype(str)
-    
-    #Conversion des chaînes de caractères en minuscules   
+
+    # Conversion des chaînes de caractères en minuscules
     str_cols = df.select_dtypes(include='object').columns
     for col in str_cols:
         df[col] = df[col].astype(str).str.lower()
 
-    #Envoi de la DataFrame nettoyée dans un fichier parquet avec gestion d'erreur explicite    
+    # Separation des vols annulés, détournés et autres
+    df_annules = df[df['annule'] == 1].copy()  # type: ignore
+    df_detournes = df[df['detourne'] == 1].copy()  # type: ignore
+    df_autres = df[(df['annule'] == 0) & (df['detourne'] == 0)].copy()  # type: ignore
+
+    # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
+    df_autres['duree_vol'] = np.where(
+        df_autres['arrivee'] < df_autres['depart'],
+        df_autres['arrivee'] - df_autres['depart'] + pd.Timedelta(days=1),
+        df_autres['arrivee'] - df_autres['depart']
+    )
+    df_autres['duree_prevue'] = np.where(
+        df_autres['arrivee_prevue'] < df_autres['depart_prevu'],
+        df_autres['arrivee_prevue'] - df_autres['depart_prevu'] + pd.Timedelta(days=1),
+        df_autres['arrivee_prevue'] - df_autres['depart_prevu']
+    )
+
+    # Vérification des valeurs négatives dans 'duree_vol'
+    valeurs_negatives: pd.DataFrame = df_autres[df_autres['duree_vol'] < pd.Timedelta(0)]
+    if not valeurs_negatives.empty:
+        log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
+        log(valeurs_negatives[['date', 'o', 'd', 'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
+
+    val_neg: pd.DataFrame = df_autres[df_autres['duree_prevue'] < pd.Timedelta(0)]
+    if not val_neg.empty:
+        log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
+        log(val_neg[['date', 'o', 'd', 'depart_prevu', 'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
+
+    # Calcul des vitesses et détection des outliers
+    df_autres['vitesse_presumee'] = df_autres['distance'] / df_autres['duree_vol'].dt.total_seconds() * 3600  # en miles/h
+    Q1 = df_autres['vitesse_presumee'].quantile(0.25)   # type: ignore
+    Q3 = df_autres['vitesse_presumee'].quantile(0.75)   # type: ignore
+    IQR = Q3 - Q1
+
+    # Détection des outliers
+    df_autres['is_outlier'] = (
+        (df_autres['vitesse_presumee'] < (Q1 - 1.5 * IQR)) |
+        (df_autres['vitesse_presumee'] > (Q3 + 1.5 * IQR))
+    )
+
+    # Recalcul de l'arrivée du vol pour les outliers
+    df_autres.loc[df_autres['is_outlier'], 'arrivee'] = (
+        df_autres.loc[df_autres['is_outlier'], 'depart'] +
+        df_autres.loc[df_autres['is_outlier'], 'duree_prevue'].apply(lambda x: timedelta(seconds=x.total_seconds()))    # type: ignore
+    )
+
+    # Concatenation de toutes les dataframes sans perdre aucune des données de chacune
+    df_final = pd.concat([df_annules, df_detournes, df_autres], ignore_index=True, sort=False)  # type: ignore
+
+    # Suppression des colonnes inutiles après traitement
+    colonnes_a_supprimer: list[str] = [
+        'is_outlier', 'vitesse_presumee', 'duree_prevue', 'duree_vol'
+    ]
+    df = df_final.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
+
+    # Nombre d'entrées après le traitement
+    _final_count = df.shape[0]
+
+    # Inscription des informations de traitement dans le log
+    log(f'Nombre d\'entrées supprimées lors du traitement final : {_initial_count - _final_count}', DATA_LOG)
+
+    # Envoi de la DataFrame nettoyée dans un fichier parquet avec gestion d'erreur explicite    
     try:
-        output_path = parquet.replace(".parquet", "_processed.parquet")
+        output_path: str = parquet.replace(".parquet", "_processed.parquet")
         df.to_parquet(output_path, engine='pyarrow')
-        print(f"Parquet écrit avec succès dans : {output_path}")
+        log(f"Parquet écrit avec succès dans : {output_path}", DATA_LOG)
     except Exception as e:
-        print(f"Erreur lors de l'écriture du parquet : {e}")
+        log(f"Erreur lors de l'écriture du parquet : {e}", DATA_LOG)
         raise
 
-    #Retour de la fonction
+    # Retour de la fonction
     return df
