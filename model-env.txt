@@ -1,0 +1,20 @@
+# API Lufthansa
+API_URL=https://api.lufthansa.com/v1
+API_KEY=cle_api_lufthansa
+API_SECRET=secret_api_lufthansa
+
+# API Open-Elevation
+GEO_API_URL=https://api.open-elevation.com/api/v1/lookup
+
+# API Open-Meteo
+METEO_API_URL=https://archive-api.open-meteo.com/v1/archive
+
+# API Kaggle
+KAGGLE_API_USERNAME=username
+KAGGLE_API_SECRET=secret_api_kaggle
+
+# Base de données
+DB_USER=api_user_airlines
+DB_PASSWORD=mdp_bdd_mysql
+DB_HOST=localhost
+DB_NAME=airlines

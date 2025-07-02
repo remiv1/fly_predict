@@ -1,0 +1,57 @@
+Création des données
+- [X] Identifier les sources de données nécessaires
+- [X] Collecter les données à partir des sources identifiées
+- [X] Vérifier la qualité des données collectées
+- [X] Organiser les données dans un format structuré
+- [X] Sauvegarder les données dans des fichiers parquet
+- [X] Documenter les sources de données et leur structure
+- [X] Refaire le fichier de données 2018
+Nettoyage des données
+- [X] Supprimer les doublons dans le fichier de données
+- [X] Vérifier les valeurs manquantes et les traiter
+- [X] Normaliser les formats de date et d'heure
+- [X] Convertir les chaînes de caractères en minuscules
+- [X] Supprimer les espaces inutiles dans les champs de texte
+- [X] Vérifier les types de données pour chaque colonne
+- [X] Convertir les colonnes numériques en types appropriés
+- [X] Traiter les valeurs aberrantes dans les données numériques
+- [X] Sauvegarder le fichier nettoyé dans un nouveau format (parquet)
+- [X] Vérifier l'intégrité des données après nettoyage
+- [ ] Mettre à jour le fichier de documentation avec les modifications apportées
+- [ ] Effectuer une revue de code pour les scripts de nettoyage
+- [ ] Tester le script de nettoyage sur un échantillon de données
+- [ ] Automatiser le processus de nettoyage avec un script
+Création du modèle de données et entrainement. Création de la base de données
+- [ ] Définir les objectifs du modèle de données
+- [ ] Créer une visualisation graphique des données normalisées
+- [ ] Sélectionner les algorithmes d'apprentissage automatique appropriés
+- [ ] Diviser les données en ensembles d'entraînement et de test
+- [ ] Entraîner le modèle sur l'ensemble d'entraînement
+- [ ] Évaluer le modèle sur l'ensemble de test
+- [ ] Ajuster les hyperparamètres du modèle pour améliorer la performance
+- [ ] Enregistrer le modèle entraîné pour une utilisation future
+- [ ] Documenter le processus d'entraînement du modèle
+- [ ] Définir le schéma de la base de données
+- [ ] Créer les tables nécessaires dans la base de données
+- [ ] Écrire les scripts de migration pour la base de données
+- [ ] Insérer les données nettoyées dans la base de données
+- [ ] Configurer les index pour optimiser les requêtes
+- [ ] Écrire des requêtes de test pour vérifier l'intégrité des données
+Implémentation de l'API
+- [ ] Définir les endpoints de l'API
+- [ ] Choisir le framework pour l'API (Flask, FastAPI, etc.)
+- [ ] Implémenter les endpoints de l'API
+- [ ] Tester les endpoints de l'API avec des requêtes simulées
+- [ ] Documenter l'API avec Swagger ou une autre documentation
+- [ ] Gérer les erreurs et les exceptions dans l'API
+- [ ] Mettre en place l'authentification pour l'API
+[Optionnel] Ajouter les fonctionnalités météorologiques
+- [ ] Construire le nouveau modèle de données pour les fonctionnalités météorologiques
+- [ ] Définir les endpoints supplémentaires pour les données météorologiques
+- [ ] Implémenter la logique pour récupérer les données météorologiques
+- [ ] Tester les nouvelles fonctionnalités météorologiques
+- [ ] Mettre à jour la documentation de l'API avec les nouvelles fonctionnalités
+- [ ] Intégrer une API météo pour récupérer les données météorologiques
+- [ ] Stocker les nouvelles données dans uen autre table de la base de données
+- [ ] Utilisation de l'API pour récupérer les données météorologiques à la demande
+- [ ] Tester l'intégration de l'API météo avec l'API principale
