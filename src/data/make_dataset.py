@@ -1,4 +1,4 @@
-from os import makedirs
+from os import listdir, makedirs, remove
 from os.path import join as join_os, abspath, basename, dirname, exists as exists_os
 from functions import functions_treatement as f_t
 from functions import functions_chargement as f_c
@@ -63,6 +63,13 @@ log('Traitement des données de vols terminé.', DATA_LOG)
 
 for data in new_datas_path:
     # Prétraitement des données
-    df: pd.DataFrame = f_t.process_flight_dataframe(parquet=data)
-
-# Ingestion des données dans la base de données.
+    df: pd.DataFrame = f_t.process_flight_dataframe(data)
+    
+# Suppression des fichiers .parquet n'ayant pas 'processed' dans leur nom
+for file in listdir(data_processed_path):
+    if file.endswith('.parquet') and 'processed' not in file:
+        try:
+            remove(join_os(data_processed_path, file))
+            log(f"Suppression du fichier {file}", DATA_LOG)
+        except Exception as e:
+            log(f"Erreur lors de la suppression du fichier {file} : {e}", DATA_LOG)
