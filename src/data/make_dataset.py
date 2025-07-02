@@ -1,9 +1,9 @@
 from os import makedirs
 from os.path import join as join_os, abspath, basename, dirname, exists as exists_os
-import pandas as pd
 from functions import functions_treatement as f_t
 from functions import functions_chargement as f_c
 from logs import log
+import pandas as pd
 
 # Création d'un log de départ
 DATA_LOG = 'data.log'
@@ -37,7 +37,9 @@ if not exists_os(join_os(data_processed_path, 'airports.parquet')):
 else:
     airports = join_os(data_processed_path, 'airports.parquet')
 
+# Création de la liste des fichiers de vols qui seront traités
 new_datas_path: list[str] = []
+
 # Traitement des données de vols et récupération des informations géographiques
 for flight in flights_files:
     error = True
@@ -59,6 +61,8 @@ log('Traitement des données de vols terminé.', DATA_LOG)
 
 # Traitement des données et nettoyage des fichiers
 
-'''for data in new_datas_path:
+for data in new_datas_path:
     # Prétraitement des données
-    df: pd.DataFrame = f_t.process_flight_dataframe(data)'''
+    df: pd.DataFrame = f_t.process_flight_dataframe(parquet=data)
+
+# Ingestion des données dans la base de données.

@@ -7,7 +7,6 @@ from os import makedirs
 from os.path import abspath, dirname, join as join_os, exists as exists_os
 from typing import Tuple
 from functions import functions_lufthansa as f_l
-from functions import functions_time_weather as f_tw
 from typing import Any
 from logs import log
 
@@ -368,6 +367,27 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
 
 def process_flight_dataframe(parquet: str) -> pd.DataFrame:
+    '''
+    Traite un fichier parquet de données de vols pour nettoyer les informations:
+    - Supprime les doublons en gardant la ligne la plus complète
+    - Gère les données manquantes
+    - Convertit les heures et dates dans le format approprié
+    - Crée une colonne 'jumeau' pour les vols 'code-share'
+    - Convertit les chaînes de caractères en minuscules
+    - Sépare les vols annulés, détournés et autres
+    - Calcule la durée du vol et la durée prévue
+    - Détecte les outliers de vitesse et les corrige
+    - Enregistre le DataFrame nettoyé dans un nouveau fichier parquet.
+    -------------------
+    :param parquet: Chemin vers le fichier parquet à traiter.
+    -------------------
+    :raises ValueError: Si le fichier parquet n'existe pas ou est vide.
+    -------------------
+    :return: DataFrame pandas contenant les données de vols traitées.
+    -------------------
+    Exemple d'utilisation :
+    df_flights_processed = process_flight_dataframe('path/to/flights.parquet')
+    '''
 
     # Lecture du fichier parquet avec pandas
     df: pd.DataFrame = pd.read_parquet(parquet)
