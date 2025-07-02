@@ -78,6 +78,7 @@ L'objectif est de créer un outil permettant d'anticiper les retards en fonction
 * API :                 Flask en front, Lufthansa API, FastAPI en back
 * ML :                  TODO
 * Déploiement :         Docker, Github Actions
+* Version Java :        17 ou inférieure
 
 ******************************************************************************
 *                       - Installation et utilisation -                      *

@@ -13,6 +13,29 @@ from logs import log
 
 DATA_LOG = 'data.log'
 
+import os
+import time
+
+def clear():
+    os.system('cls' if os.name == 'nt' else 'clear')
+
+# Animation d'attente pour le traitement des données
+def airplane_animation():
+    plane = ">--||-->"
+    space = " " * 5
+    altitude = ["     ", "        ", "           "]
+    width = 60
+
+    for i in range(width):
+        clear()
+        print(altitude[0] + space * i + plane)
+        print(altitude[1] + space * (width - i) + plane)
+        print(altitude[2] + space * (i // 2) + plane)
+        time.sleep(0.1)
+
+    clear()
+    print("🛬 Atterrissage réussi !")
+
 # Fonction de traitement d'un fichier d'aeroports (csv)
 def airports_process(airports_file: str) -> str:
     '''
@@ -64,7 +87,7 @@ def airports_process(airports_file: str) -> str:
     })
 
     # Dépôt du fichier traité dans le dossier 'processed'
-    import data
+    import data # type: ignore
     path = join_os(dirname(data.__file__), 'processed')
 
     # Création du dossier 'processed' s'il n'existe pas
@@ -340,7 +363,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     path = join_os(abspath(join_os(dirname(__file__), '..')), 'data', 'processed')
     if not exists_os(path):
         makedirs(path)
-    import data
+    import data # type: ignore
     file_name = f'flights_completed_{year_val}.parquet'
     file_path = join_os(dirname(data.__file__), 'processed', file_name)
     df_flights_completed.repartition(4).write.mode('overwrite').parquet(file_path)
