@@ -7,6 +7,7 @@ from os import makedirs
 from os.path import abspath, dirname, join as join_os, exists as exists_os
 from typing import Tuple
 from functions import functions_lufthansa as f_l
+from functions.functions_time_weather import int_to_time
 from typing import Any
 from logs import log
 
@@ -23,12 +24,12 @@ def airports_process(airports_file: str) -> str:
     -------------------
     colonnes conservées :
         - iata: Code IATA de l'aéroport
-        - name: Nom de l'aéroport
-        - lat: Latitude de l'aéroport
-        - long: Longitude de l'aéroport
-        - alt: Altitude de l'aéroport
-        - city: Ville de l'aéroport
-        - country: Pays de l'aéroport
+        - nom: Nom de l'aéroport
+        - latitude: Latitude de l'aéroport
+        - longitude: Longitude de l'aéroport
+        - altitude: Altitude de l'aéroport
+        - ville: Ville de l'aéroport
+        - pays: Pays de l'aéroport
         - type: Type de l'aéroport
         - tz: Fuseau horaire de l'aéroport
         - utc: Décalage horaire de l'aéroport
@@ -55,9 +56,9 @@ def airports_process(airports_file: str) -> str:
     
     # Renommage des colonnes pour une meilleure lisibilité
     df = df.rename(columns={
-        'latitude': 'lat',
-        'longitude': 'long',
-        'altitude': 'alt',
+        'name': 'nom',
+        'city': 'ville',
+        'country': 'pays',
         'timezone': 'tz',
         'timezone_offset': 'utc'
     })
@@ -128,12 +129,12 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
             for airport in new_airports:
                 datas: dict[str, Any] = {
                     'iata': airport['IATA'],  # type: ignore  # Code IATA de l'aéroport
-                    'name': airport['Name'],  # type: ignore  # Nom de l'aéroport
-                    'lat': airport['Latitude'],  # type: ignore  # Latitude de l'aéroport
-                    'long': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
-                    'city': airport['City'],  # type: ignore  # Ville de l'aéroport
-                    'country': airport['Country'],  # type: ignore  # Pays de l'aéroport
-                    'alt': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
+                    'nom': airport['Name'],  # type: ignore  # Nom de l'aéroport
+                    'latitude': airport['Latitude'],  # type: ignore  # Latitude de l'aéroport
+                    'longitude': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
+                    'ville': airport['City'],  # type: ignore  # Ville de l'aéroport
+                    'pays': airport['Country'],  # type: ignore  # Pays de l'aéroport
+                    'altitude': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
                     'utc': airport['Timezone'],  # type: ignore  # Fuseau horaire de l'aéroport
                     'type': airport['Type'],  # type: ignore  # Type de l'aéroport
                     'tz': airport['TzDatabaseTimeZone']  # type: ignore  # Fuseau horaire de la base de données
@@ -190,10 +191,10 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     Colonnes conservées :
         - date: Date du vol
         - jour_semaine: Jour de la semaine du vol
-        - o: Code IATA de l'aéroport de départ
-        - d: Code IATA de l'aéroport d'arrivée
-        - annule: Indicateur si le vol est annulé (1) ou non (0)
-        - detourne: Indicateur si le vol est détourné (1) ou non (0)
+        - origine: Code IATA de l'aéroport de départ
+        - destination: Code IATA de l'aéroport d'arrivée
+        - est_annule: Indicateur si le vol est annulé (1) ou non (0)
+        - est_detourne: Indicateur si le vol est détourné (1) ou non (0)
         - depart_prevu: Heure de départ prévue (format HHMM)
         - arrivee_prevue: Heure d'arrivée prévue (format HHMM)
         - depart: Heure de départ réelle (format HHMM)
@@ -207,21 +208,21 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         - heure_decollage: Heure de décollage (format HHMM)
         - heure_atterrissage: Heure d'atterrissage (format HHMM)
         - iata_o: Code IATA de l'aéroport de départ (détails géographiques)
-        - name_o: Nom de l'aéroport de départ
-        - lat_o: Latitude de l'aéroport de départ
-        - long_o: Longitude de l'aéroport de départ
-        - city_o: Ville de l'aéroport de départ
-        - country_o: Pays de l'aéroport de départ
-        - alt_o: Altitude de l'aéroport de départ
+        - nom_o: Nom de l'aéroport de départ
+        - latitude_o: Latitude de l'aéroport de départ
+        - longitude_o: Longitude de l'aéroport de départ
+        - ville_o: Ville de l'aéroport de départ
+        - pays_o: Pays de l'aéroport de départ
+        - altitude_o: Altitude de l'aéroport de départ
         - tz_o: Fuseau horaire de l'aéroport de départ
         - utc_o: Décalage horaire de l'aéroport de départ
         - iata_d: Code IATA de l'aéroport d'arrivée (détails géographiques)
-        - name_d: Nom de l'aéroport d'arrivée
-        - lat_d: Latitude de l'aéroport d'arrivée
-        - long_d: Longitude de l'aéroport d'arrivée
-        - city_d: Ville de l'aéroport d'arrivée
-        - country_d: Pays de l'aéroport d'arrivée
-        - alt_d: Altitude de l'aéroport d'arrivée
+        - nom_d: Nom de l'aéroport d'arrivée
+        - latitude_d: Latitude de l'aéroport d'arrivée
+        - longitude_d: Longitude de l'aéroport d'arrivée
+        - ville_d: Ville de l'aéroport d'arrivée
+        - pays_d: Pays de l'aéroport d'arrivée
+        - altitude_d: Altitude de l'aéroport d'arrivée
         - tz_d: Fuseau horaire de l'aéroport d'arrivée
         - utc_d: Décalage horaire de l'aéroport d'arrivée
     ------------------
@@ -269,10 +270,10 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     flights_columns_renamed = {
         'FlightDate': 'date',
         'DayOfWeek': 'jour_semaine',
-        'Origin': 'o',
-        'Dest': 'd',
-        'Cancelled': 'annule',
-        'Diverted': 'detourne',
+        'Origin': 'origine',
+        'Dest': 'destination',
+        'Cancelled': 'est_annule',
+        'Diverted': 'est_detourne',
         'CRSDepTime': 'depart_prevu',
         'CRSArrTime': 'arrivee_prevue',
         'DepTime': 'depart',
@@ -290,10 +291,11 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
     # Filtrage du DataFrame des aéroports
     airports_columns = [
-            'iata', 'name', 'lat', 'long',
-            'city', 'country', 'alt',
+            'iata', 'nom', 'latitude', 'longitude',
+            'ville', 'pays', 'altitude',
             'tz', 'utc'
     ]
+    print(df_airports.head())
     df_airports = df_airports.select(*airports_columns)
 
     # Rénomage des colonnes pour les aéroports de départ et d'arrivée
@@ -301,23 +303,23 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     # '_o' pour l'aéroport de départ et '_d' pour l'aéroport d'arrivée
     airports_columns_renamed_o = {
         'iata': 'iata_o',
-        'name': 'name_o',
-        'lat': 'lat_o',
-        'long': 'long_o',
-        'city': 'city_o',
-        'country': 'country_o',
-        'alt': 'alt_o',
+        'nom': 'nom_o',
+        'latitude': 'latitude_o',
+        'longitude': 'longitude_o',
+        'ville': 'ville_o',
+        'pays': 'pays_o',
+        'altitude': 'altitude_o',
         'tz': 'tz_o',
         'utc': 'utc_o'
     }
     airports_columns_renamed_d = {
         'iata': 'iata_d',
-        'name': 'name_d',
-        'lat': 'lat_d',
-        'long': 'long_d',
-        'city': 'city_d',
-        'country': 'country_d',
-        'alt': 'alt_d',
+        'nom': 'nom_d',
+        'latitude': 'latitude_d',
+        'longitude': 'longitude_d',
+        'ville': 'ville_d',
+        'pays': 'pays_d',
+        'altitude': 'altitude_d',
         'tz': 'tz_d',
         'utc': 'utc_d'
     }
@@ -325,11 +327,11 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     # Création d'un df commun avec l'aéroport de départ et d'arrivée et les codes et points latitide/longitude
     df_flights_completed = df_flights.join(
         df_airports,
-        df_flights['o'] == df_airports['iata'],
+        df_flights['origine'] == df_airports['iata'],
         how='inner',
     ).withColumnsRenamed(airports_columns_renamed_o).join(
         df_airports,
-        df_flights['d'] == df_airports['iata'],
+        df_flights['destination'] == df_airports['iata'],
         how='inner'
     ).withColumnsRenamed(airports_columns_renamed_d)
     final_flight_count = df_flights_completed.count()  # Nombre de vols après traitement
@@ -396,7 +398,7 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     _initial_count = df.shape[0]
 
     # Création d'une variable de comparaison pour les doublons
-    _colonnes_comparaison: list[str] = ['date', 'o', 'd', 'depart_prevu', 'arrivee_prevue', 'immat']
+    _colonnes_comparaison: list[str] = ['date', 'origine', 'destination', 'depart_prevu', 'arrivee_prevue', 'immat']
 
     # Suppression des doublons en gardant la ligne la plus complète
     df['nb_nan'] = df.isna().sum(axis=1)    # type: ignore
@@ -450,9 +452,9 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
         df[col] = df[col].astype(str).str.lower()
 
     # Separation des vols annulés, détournés et autres
-    df_annules = df[df['annule'] == 1].copy()  # type: ignore
-    df_detournes = df[df['detourne'] == 1].copy()  # type: ignore
-    df_autres = df[(df['annule'] == 0) & (df['detourne'] == 0)].copy()  # type: ignore
+    df_annules = df[df['est_annule'] == 1].copy()  # type: ignore
+    df_detournes = df[df['est_detourne'] == 1].copy()  # type: ignore
+    df_autres = df[(df['est_annule'] == 0) & (df['est_detourne'] == 0)].copy()  # type: ignore
 
     # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
     df_autres['duree_vol'] = np.where(
@@ -470,12 +472,12 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     valeurs_negatives: pd.DataFrame = df_autres[df_autres['duree_vol'] < pd.Timedelta(0)]
     if not valeurs_negatives.empty:
         log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
-        log(valeurs_negatives[['date', 'o', 'd', 'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
+        log(valeurs_negatives[['date', 'origine', 'destination', 'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
 
     val_neg: pd.DataFrame = df_autres[df_autres['duree_prevue'] < pd.Timedelta(0)]
     if not val_neg.empty:
         log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
-        log(val_neg[['date', 'o', 'd', 'depart_prevu', 'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
+        log(val_neg[['date', 'origine', 'destination', 'depart_prevu', 'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
 
     # Calcul des vitesses et détection des outliers
     df_autres['vitesse_presumee'] = df_autres['distance'] / df_autres['duree_vol'].dt.total_seconds() * 3600  # en miles/h

@@ -74,8 +74,8 @@ L'objectif est de créer un outil permettant d'anticiper les retards en fonction
 ******************************************************************************
 
 * Langage :             Python
-* Bases de données :    MySQL (MariaDB)
-* API :                 TODO
+* Bases de données :    MySQL (MariaDB sur linux ARM64)
+* API :                 Flask en front, Lufthansa API, FastAPI en back
 * ML :                  TODO
 * Déploiement :         Docker, Github Actions
 
@@ -95,7 +95,8 @@ cd DST-Airlines
 pip install -r requirements.txt
 
         Configurer la base de données
-        ___________________________
+        _____________________________
+
 Créer un fichier `.env` à la racine du projet avec les variables d'environnement suivantes :
 DB_USER, DB_PASSWORD, DB_HOST, DB_NAME,
 API_KEY (Clé Lufthansa API), API_SECRET (Secret Lufthansa API)

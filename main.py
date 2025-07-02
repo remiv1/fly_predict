@@ -1,8 +1,6 @@
-#from app import app
-from src.data import make_dataset
-
-"""if __name__ == "__main__":
-    app.run(debug=True)"""
+from src import data    # type: ignore
+from app import app
 
 if __name__ == "__main__":
-    make_dataset()
+    app.run(debug=True)
+
