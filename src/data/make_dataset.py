@@ -66,9 +66,6 @@ log('Traitement des données de vols terminé.', DATA_LOG)
 
 # Traitement des données et nettoyage des fichiers
 for data in new_datas_path:
-    # Animation de la progression en attente
-    f_t.airplane_animation()
-
     # Prétraitement des données
     df: pd.DataFrame = f_t.process_flight_dataframe(data)
     

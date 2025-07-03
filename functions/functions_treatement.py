@@ -10,31 +10,47 @@ from functions import functions_lufthansa as f_l
 from functions.functions_time_weather import int_to_time
 from typing import Any
 from logs import log
+import threading
+import time
+import os
+from functools import wraps
 
 DATA_LOG = 'data.log'
-
-import os
-import time
 
 def clear():
     os.system('cls' if os.name == 'nt' else 'clear')
 
-# Animation d'attente pour le traitement des données
-def airplane_animation():
-    plane = ">--||-->"
-    space = " " * 5
-    altitude = ["     ", "        ", "           "]
-    width = 60
+def airplane_animation(func: Any) -> Any:
+    @wraps(func)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        stop_animation = False
 
-    for i in range(width):
-        clear()
-        print(altitude[0] + space * i + plane)
-        print(altitude[1] + space * (width - i) + plane)
-        print(altitude[2] + space * (i // 2) + plane)
-        time.sleep(0.1)
+        def animate():
+            plane = "🛬"
+            space = " " * 5
+            altitude = ["     ", "        ", "           "]
+            width = 60
+            i = 0
+            while not stop_animation:
+                clear()
+                print(altitude[0] + space * (i % width) + plane)
+                print(altitude[1] + space * ((width - i) % width) + plane)
+                print(altitude[2] + space * ((i // 2) % width) + plane)
+                time.sleep(0.1)
+                i += 1
+            clear()
+            print("🛬 Atterrissage réussi !")
 
-    clear()
-    print("🛬 Atterrissage réussi !")
+        thread = threading.Thread(target=animate)
+        thread.start()
+        try:
+            result = func(*args, **kwargs)
+        finally:
+            stop_animation = True
+            thread.join()
+        return result
+
+    return wrapper
 
 # Fonction de traitement d'un fichier d'aeroports (csv)
 def airports_process(airports_file: str) -> str:
@@ -318,7 +334,6 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
             'ville', 'pays', 'altitude',
             'tz', 'utc'
     ]
-    print(df_airports.head())
     df_airports = df_airports.select(*airports_columns)
 
     # Rénomage des colonnes pour les aéroports de départ et d'arrivée
@@ -385,12 +400,11 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
     # Fermeture de la session Spark
     spark.stop()
-    print("Session Spark fermée.")
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
     return df, error, file_path
 
-
+@airplane_animation
 def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     '''
     Traite un fichier parquet de données de vols pour nettoyer les informations:
