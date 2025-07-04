@@ -18,7 +18,7 @@ def download_data(source: str, format: str) -> list[str]:
     - format (str): Le format des fichiers à extraire (par exemple, '.parquet').
     -----------------
     Returns:
-    - list[str]: Une liste des fichiers .parquet extraits.
+    - list[str]: Une liste des fichiers extraits.
     '''
     # Création du chemin du dossier data
     import data
@@ -71,5 +71,5 @@ def download_data(source: str, format: str) -> list[str]:
         shutil.rmtree(path)
         log(f"Dossier supprimé : {path}", DATA_LOG)
 
-    # Retourne la liste des fichiers .parquet extraits
+    # Retourne la liste des fichiers extraits
     return files_list

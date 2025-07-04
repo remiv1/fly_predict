@@ -1,18 +1,20 @@
 import pandas as pd
 import numpy as np
-from datetime import timedelta
-from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, to_date, year
-from os import makedirs
-from os.path import abspath, dirname, join as join_os, exists as exists_os
-from typing import Tuple
-from functions import functions_lufthansa as f_l
-from functions.functions_time_weather import int_to_time
-from typing import Any
-from logs import log
 import threading
 import time
 import os
+import shutil
+from datetime import timedelta
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, to_date, year
+from os import makedirs, listdir
+from os.path import abspath, dirname, join as join_os, exists as exists_os, basename
+from typing import Tuple
+from functions import functions_lufthansa as f_l
+from functions import functions_chargement as f_c
+from functions.functions_time_weather import int_to_time
+from typing import Any
+from logs import log
 from functools import wraps
 
 DATA_LOG = 'data.log'
@@ -36,10 +38,10 @@ def airplane_animation(func: Any) -> Any:
                 print(altitude[0] + space * (i % width) + plane)
                 print(altitude[1] + space * ((width - i) % width) + plane)
                 print(altitude[2] + space * ((i // 2) % width) + plane)
-                time.sleep(0.1)
+                time.sleep(0.5)
                 i += 1
             clear()
-            print("🛬 Atterrissage réussi !")
+            print("🛬 Aterrissage réussi !")
 
         thread = threading.Thread(target=animate)
         thread.start()
@@ -70,8 +72,6 @@ def airports_process(airports_file: str) -> str:
         - ville: Ville de l'aéroport
         - pays: Pays de l'aéroport
         - type: Type de l'aéroport
-        - tz: Fuseau horaire de l'aéroport
-        - utc: Décalage horaire de l'aéroport
     -------------------
     :return: Chemin vers le fichier parquet contenant les informations des aéroports.
     -------------------
@@ -83,23 +83,21 @@ def airports_process(airports_file: str) -> str:
     if df.empty:
         raise ValueError(f"Le fichier {airports_file} est vide.")
 
-    df = df.drop_duplicates()  # Suppression des doublons
+    # Nettoyage des données
+    df = df.loc[~(df['iata'] == '\\N')]  # Suppression des lignes sans code IATA # type: ignore
     df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city']) # type: ignore  # Suppression des lignes avec des valeurs manquantes
 
     #Conservation des seules colonnes souhaitées
     df = df[[
         'iata', 'name',
         'latitude', 'longitude', 'altitude',
-        'city', 'country', 'type',
-        'timezone', 'timezone_offset']] # type: ignore
+        'city', 'country']] # type: ignore
     
     # Renommage des colonnes pour une meilleure lisibilité
     df = df.rename(columns={
         'name': 'nom',
         'city': 'ville',
-        'country': 'pays',
-        'timezone': 'tz',
-        'timezone_offset': 'utc'
+        'country': 'pays'
     })
 
     # Dépôt du fichier traité dans le dossier 'processed'
@@ -173,10 +171,7 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
                     'longitude': airport['Longitude'],  # type: ignore  # Longitude de l'aéroport
                     'ville': airport['City'],  # type: ignore  # Ville de l'aéroport
                     'pays': airport['Country'],  # type: ignore  # Pays de l'aéroport
-                    'altitude': airport['Altitude'],  # type: ignore  # Altitude de l'aéroport
-                    'utc': airport['Timezone'],  # type: ignore  # Fuseau horaire de l'aéroport
-                    'type': airport['Type'],  # type: ignore  # Type de l'aéroport
-                    'tz': airport['TzDatabaseTimeZone']  # type: ignore  # Fuseau horaire de la base de données
+                    'altitude': airport['Altitude']  # type: ignore  # Altitude de l'aéroport
                 }
 
                 # Ajout des données de l'aéroport au DataFrame
@@ -243,9 +238,9 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         - cie_operante: Code IATA de la compagnie aérienne opérante
         - immat: Numéro d'immatriculation de l'avion
         - tps_avant_decollage: Temps avant le décollage (en minutes)
-        - tps_apres_atterrissage: Temps après l'atterrissage (en minutes)
+        - tps_apres_aterrissage: Temps après l'aterrissage (en minutes)
         - heure_decollage: Heure de décollage (format HHMM)
-        - heure_atterrissage: Heure d'atterrissage (format HHMM)
+        - heure_aterrissage: Heure d'aterrissage (format HHMM)
         - iata_o: Code IATA de l'aéroport de départ (détails géographiques)
         - nom_o: Nom de l'aéroport de départ
         - latitude_o: Latitude de l'aéroport de départ
@@ -253,8 +248,6 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         - ville_o: Ville de l'aéroport de départ
         - pays_o: Pays de l'aéroport de départ
         - altitude_o: Altitude de l'aéroport de départ
-        - tz_o: Fuseau horaire de l'aéroport de départ
-        - utc_o: Décalage horaire de l'aéroport de départ
         - iata_d: Code IATA de l'aéroport d'arrivée (détails géographiques)
         - nom_d: Nom de l'aéroport d'arrivée
         - latitude_d: Latitude de l'aéroport d'arrivée
@@ -262,8 +255,6 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         - ville_d: Ville de l'aéroport d'arrivée
         - pays_d: Pays de l'aéroport d'arrivée
         - altitude_d: Altitude de l'aéroport d'arrivée
-        - tz_d: Fuseau horaire de l'aéroport d'arrivée
-        - utc_d: Décalage horaire de l'aéroport d'arrivée
     ------------------
     :return: DataFrame contenant les informations de vols avec les détails géographiques des aéroports
     :return: byte si retour 0, pas d'erreur, si retour 1, erreur
@@ -322,17 +313,16 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         'IATA_Code_Operating_Airline': 'cie_operante',
         'Tail_Number': 'immat',
         'TaxiOut': 'tps_avant_decollage',
-        'TaxiIn': 'tps_apres_atterrissage',
+        'TaxiIn': 'tps_apres_aterrissage',
         'WheelsOff': 'heure_decollage',
-        'WheelsOn': 'heure_atterrissage'
+        'WheelsOn': 'heure_aterrissage'
     }
     df_flights = df_flights.withColumnsRenamed(flights_columns_renamed)
 
     # Filtrage du DataFrame des aéroports
     airports_columns = [
             'iata', 'nom', 'latitude', 'longitude',
-            'ville', 'pays', 'altitude',
-            'tz', 'utc'
+            'ville', 'pays', 'altitude'
     ]
     df_airports = df_airports.select(*airports_columns)
 
@@ -346,9 +336,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         'longitude': 'longitude_o',
         'ville': 'ville_o',
         'pays': 'pays_o',
-        'altitude': 'altitude_o',
-        'tz': 'tz_o',
-        'utc': 'utc_o'
+        'altitude': 'altitude_o'
     }
     airports_columns_renamed_d = {
         'iata': 'iata_d',
@@ -357,9 +345,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         'longitude': 'longitude_d',
         'ville': 'ville_d',
         'pays': 'pays_d',
-        'altitude': 'altitude_d',
-        'tz': 'tz_d',
-        'utc': 'utc_d'
+        'altitude': 'altitude_d'
     }
 
     # Création d'un df commun avec l'aéroport de départ et d'arrivée et les codes et points latitide/longitude
@@ -381,14 +367,14 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     import data # type: ignore
     file_name = f'flights_completed_{year_val}.parquet'
     file_path = join_os(dirname(data.__file__), 'processed', file_name)
-    df_flights_completed.repartition(4).write.mode('overwrite').parquet(file_path)
-    log(f'Fichier traité et enregistré sous : {file_path}', DATA_LOG)
+    df_flights_completed.write.mode('overwrite').parquet(file_path)
 
     # Vérification de l'absence de pertes de données
     if initial_flight_count == final_flight_count:
         message = f'Le nombre de vols traités est le même : {initial_flight_count} vols.'
         df = pd.read_parquet(file_path)  # relecture du fichier parquet pour le retourner en DataFrame pandas
         error = False  # Pas d'erreur
+        shutil.rmtree(file_path)  # Suppression du fichier parquet pour éviter les doublons
     else:
         message = f'Attention, le nombre de vols traités a changé : \n -- {initial_flight_count} vols avant traitement,\n -- {final_flight_count} vols après traitement.'
         df = pd.read_parquet(file_path)  # retour du DF qui sera retraité par la suite
@@ -405,7 +391,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     return df, error, file_path
 
 @airplane_animation
-def process_flight_dataframe(parquet: str) -> pd.DataFrame:
+def process_flight_dataframe(df: pd.DataFrame, filename: str) -> pd.DataFrame:
     '''
     Traite un fichier parquet de données de vols pour nettoyer les informations:
     - Supprime les doublons en gardant la ligne la plus complète
@@ -428,14 +414,14 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     df_flights_processed = process_flight_dataframe('path/to/flights.parquet')
     '''
 
-    # Lecture du fichier parquet avec pandas
-    df: pd.DataFrame = pd.read_parquet(parquet)
-
     # Nombre d'entrées avant le traitement
     _initial_count = df.shape[0]
 
     # Création d'une variable de comparaison pour les doublons
-    _colonnes_comparaison: list[str] = ['date', 'origine', 'destination', 'depart_prevu', 'arrivee_prevue', 'immat']
+    _colonnes_comparaison: list[str] = [
+        'date', 'origine', 'destination',
+        'depart_prevu', 'arrivee_prevue', 'immat'
+    ]
 
     # Suppression des doublons en gardant la ligne la plus complète
     df['nb_nan'] = df.isna().sum(axis=1)    # type: ignore
@@ -450,13 +436,13 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     # Variables de colonnes suivant le traitement
     data_to_fill = [
         'depart', 'arrivee',
-        'tps_avant_decollage', 'tps_apres_atterrissage',
-        'heure_decollage', 'heure_atterrissage'
+        'tps_avant_decollage', 'tps_apres_aterrissage',
+        'heure_decollage', 'heure_aterrissage'
     ]
     data_to_date = ['date']
     data_to_time = [
         'depart_prevu', 'arrivee_prevue', 'depart', 'arrivee', 'tps_avant_decollage',
-        'tps_apres_atterrissage', 'heure_decollage', 'heure_atterrissage'
+        'tps_apres_aterrissage', 'heure_decollage', 'heure_aterrissage'
     ]
 
     # Gestion des données manquantes. Les immat manquantes sont remplacées par 'UNKNOWN'
@@ -474,9 +460,9 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
     _colonnes_comparaison.pop(-1)
 
     # Création d'une colonne 'jumeau' pour indiquer les vols 'code-share' au modèle
-    df['jumeau'] = df.duplicated(subset=_colonnes_comparaison, keep=False)  # type: ignore
+    df['est_jumeau'] = df.duplicated(subset=_colonnes_comparaison, keep=False)  # type: ignore
 
-    # Suppression des dernières lignes avec des NaNs (en général 0 à 5 lignes)
+    # Suppression des dernières lignes avec des NaNs (en général 0 à 9 lignes)
     df = df.dropna() # type: ignore
 
     # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
@@ -551,7 +537,7 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
 
     # Envoi de la DataFrame nettoyée dans un fichier parquet avec gestion d'erreur explicite    
     try:
-        output_path: str = parquet.replace(".parquet", "_processed.parquet")
+        output_path: str = filename.replace(".parquet", "_processed.parquet")
         df.to_parquet(output_path, engine='pyarrow')
         log(f"Parquet écrit avec succès dans : {output_path}", DATA_LOG)
     except Exception as e:
@@ -560,3 +546,60 @@ def process_flight_dataframe(parquet: str) -> pd.DataFrame:
 
     # Retour de la fonction
     return df
+
+def init_processed_data() -> Tuple[str, list[str]]:
+    '''Initialise le dossier de données et crée un log de départ pour le traitement des données.'''
+    # Création d'un log de départ
+    DATA_LOG = 'data.log'
+    log('Début du traitement des données', DATA_LOG)
+
+    import data # type: ignore
+
+    data_path = dirname(data.__file__)
+
+    # Téléchargement de la donnée ou récupération des fichiers existants
+    data_raw_path = join_os(data_path, 'raw')
+    data_processed_path = join_os(data_path, 'processed')
+    if not exists_os(join_os(data_raw_path, 'Combined_Flights_2018.parquet')):
+        flights_files = f_c.download_data(source='robikscube/flight-delay-dataset-20182022', format='.parquet')
+    else:
+        flights_files = [join_os(data_raw_path, file) for file in listdir(data_raw_path) if file.endswith('.parquet')]
+    if not exists_os(join_os(data_raw_path, 'airport.csv')):
+        airports_file = f_c.download_data(source='maroofabdullah/airports-csv', format='.csv')
+        log(f'Fichier airports.csv traité et enregistré dans {join_os(data_processed_path, "airports.parquet")}', DATA_LOG)
+        airports = airports_process(airports_file[0])
+        log(f'Fichier airports.csv traité et enregistré dans {airports}', DATA_LOG)
+    elif not exists_os(join_os(data_processed_path, 'airports.parquet')):
+        airports_file = join_os(data_raw_path, 'airport.csv')
+        airports = airports_process(airports_file)
+        log(f'Fichier airports.csv traité et enregistré dans {airports}', DATA_LOG)
+    else:
+        airports = join_os(data_processed_path, 'airports.parquet')
+
+    # Traitement des données de vols et récupération des informations géographiques
+    flights_return: list[str] = []
+    for flight in flights_files:
+        error = True
+        while error:
+            file_name = basename(flight)
+            log(f'Traitement du fichier {file_name}...', DATA_LOG)
+            df, error, new_file_path = get_flight_geo_info(flights_file=flight, airports_file=airports)
+            flights_return.append(new_file_path)
+            log(f'erreurs rencontrées en pré-traitement : {error}', DATA_LOG)
+            # Si une erreur est rencontrée, on ajoute les aéroports manquants et on relance le traitement
+            if error:
+                log(f'Erreur lors du traitement du fichier {flight}, récupération des aéroports manquants...', DATA_LOG)
+                aa = airports_add(flight, airports)
+                flights_return.pop(-1)
+                if not aa:
+                    log(f'Erreur lors de l\'ajout des aéroports manquants pour le fichier {flight}.\nLes aéroports sont absents dans la base Lufthansa.\nLes lignes en question ont été supprimées.', DATA_LOG)
+                    process_flight_dataframe(df, new_file_path)
+                    flights_return.append(new_file_path)
+                    shutil.rmtree(new_file_path)
+                    break
+            else:
+                process_flight_dataframe(df, new_file_path)
+
+
+    log('Traitement des données de vols terminé.', DATA_LOG)
+    return airports, flights_return
