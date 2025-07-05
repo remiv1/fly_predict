@@ -2,13 +2,21 @@ import pandas as pd
 from logs import log
 from app import db_session
 from app.models import Airport, Flight, Departure, Arrival
-from functions.functions_treatement import airplane_animation
+from functions.functions_treatement import topgun_logger
+from typing import Iterator, TypeVar, List
 
 local_session = db_session
 
+T = TypeVar('T')
+
 DB_LOG = "database.log"
 
-@airplane_animation
+def batches_generator[T](data_list: list[T], batch_size: int = 5000) -> Iterator[List[T]]:
+    for i in range(0, len(data_list), batch_size):
+        yield data_list[i:i+batch_size]
+
+
+@topgun_logger("Injection des aéroports dans la base de données")
 def airports_inject(parquet_file: str) -> bool:
     """
     Fonction pour injecter les données des aéroports dans la base de données.
@@ -16,6 +24,7 @@ def airports_inject(parquet_file: str) -> bool:
     """
     # Chargement des données
     df = pd.read_parquet(parquet_file)
+    df = df.drop_duplicates(subset='iata')
     log(f'Chargement de {len(df)} lignes depuis {parquet_file}', DB_LOG)  # type: ignore
 
     try:
@@ -40,52 +49,66 @@ def airports_inject(parquet_file: str) -> bool:
         local_session.close()
     return return_value
 
-@airplane_animation
-def flights_inject(parquet_file: str) -> bool:
+@topgun_logger("Injection des vols dans la base de données")
+def flights_inject(parquet_file: str) -> list[bool]:
     """
     Fonction pour injecter les données des vols dans la base de données.
     Elle lit un fichier parquet contenant les informations des vols et les insère dans la table 'vols'.
     """
+    #Définition de la taille des lots pour l'insertion
+    BATCH_SIZE = 5000
+
     # Chargement des données
+    log(f'Chargement des données depuis {parquet_file}', DB_LOG)
     df = pd.read_parquet(parquet_file)
     df['id_meteo'] = 0
-    df = df.iloc[:, list(range(18)) + [-2, -1]].copy() #récupérations des seules colonnes de vol
-    df = df.rename(columns={'iata_o': 'origine', 'iata_d': 'destination'})  # Renommage de la colonne 'iata_o' en 'origine' et 'iata_d' en 'destination'
+
+    # Récupérations des seules colonnes de vol
+    df = df.iloc[:, list(range(18)) + [-2, -1]].copy()
+
+    # Sélection des colonnes pertinentes pour les départs, arrivées et vols
     df_departure = df[['origine', 'depart_prevu', 'depart',
                        'tps_avant_decollage', 'heure_decollage']].copy()  # Sélection des colonnes pertinentes pour les départs
     df_arrival = df[['destination', 'arrivee_prevue', 'arrivee',
                      'tps_apres_aterrissage', 'heure_aterrissage']].copy()  # Sélection des colonnes pertinentes pour les arrivées
-    df_flights = df[['date', 'jour_semaine', 'est_annule', 'est_detourne', 'distance', 'immat',
+    df_flights = df[['date_vol', 'jour_semaine', 'est_annule', 'est_detourne', 'distance', 'immat',
                      'cie_marketing', 'cie_operante', 'est_jumeau', 'id_meteo']].copy()  # Sélection des colonnes pertinentes pour les vols
     log(f'Chargement de {len(df)} lignes depuis {parquet_file}', DB_LOG)  # type: ignore
 
-    try:
-        # Gestion sous forme de dictionnaire pour les colonnes
-        flights_data = df_flights.to_dict(orient='records')  # type: ignore
-        departures_data = df_departure.to_dict(orient='records')  # type: ignore
-        arrivals_data = df_arrival.to_dict(orient='records')  # type: ignore
+    # Gestion sous forme de dictionnaire pour les colonnes
+    log(f'Création des dictionnaires depuis {parquet_file}', DB_LOG)
+    log('...vols...', DB_LOG)
+    flights_data = df_flights.to_dict(orient='records')  # type: ignore
+    log('...départs...', DB_LOG)
+    departures_data = df_departure.to_dict(orient='records')  # type: ignore
+    log('...arrivées...', DB_LOG)
+    arrivals_data = df_arrival.to_dict(orient='records')  # type: ignore
+    zipped_datas = zip(flights_data, departures_data, arrivals_data)
+    return_value: list[bool] = []
+    log(f'Création des objets de vol, départ et arrivée par batchs de {BATCH_SIZE}', DB_LOG)
 
+    # Création d'objets par batches à partir des dictionnaires
+    for i, batch in enumerate(batches_generator(list(zipped_datas), BATCH_SIZE)):   # type: ignore
         # Création des objets à partir des dictionnaires
-        #departures_objects = [Departure(**data) for data in departures_data]  # type: ignore
-        #arrivals_objects = [Arrival(**data) for data in arrivals_data]  # type: ignore
         flights_objects = [     # type: ignore
             Flight(     # type: ignore
                 **data, # type: ignore
                 depart=Departure(**dep_data),   # type: ignore
                 arrivee=Arrival(**arr_data) # type: ignore
-            ) for data, dep_data, arr_data in zip(flights_data, departures_data, arrivals_data)
-        ]  # type: ignore
+            ) for data, dep_data, arr_data in batch
+        ]
+        try:
+            # Ajout des objets à la session
+            local_session.bulk_save_objects(flights_objects)  # type: ignore
+            local_session.commit()
+            return_value.append(True)
+        except Exception as e:
+            local_session.rollback()
+            log(f"Erreur lors de l'insertion des vols : {e}", DB_LOG)
+            return_value.append(False)
+        finally:
+            local_session.close()
+    log(f"{len(return_value)} batches de vols insérés dans la base de données.", DB_LOG)
+    log(f"Nombre total de vols insérés : {sum(return_value) * BATCH_SIZE}", DB_LOG)
 
-        # Ajout des objets à la session
-        local_session.bulk_save_objects(flights_objects)  # type: ignore
-
-        local_session.commit()
-        log(f"{len(flights_objects)} vols insérés dans la base de données.", DB_LOG)  # type: ignore
-        return_value = True
-    except Exception as e:
-        local_session.rollback()
-        log(f"Erreur lors de l'insertion des vols : {e}", DB_LOG)
-        return_value = False
-    finally:
-        local_session.close()
     return return_value

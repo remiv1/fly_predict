@@ -10,6 +10,30 @@ from logs import log
 
 DATA_LOG = 'data.log'
 
+def convert_timedelta(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
+    '''
+    Convertit les colonnes d'un DataFrame contenant des durées au format timedelta en chaînes de caractères au format HH:MM:SS.
+    ---------------
+    :param df: Le DataFrame à modifier
+        :type df: pd.DataFrame
+    :param columns: La liste des colonnes à convertir
+        :type columns: list[str]
+    ---------------
+    :return: Le DataFrame modifié
+        :rtype: pd.DataFrame
+    ---------------
+    Exemple:
+    >>> df = pd.DataFrame({'durée': [pd.Timedelta(hours=1, minutes=30), pd.Timedelta(hours=2, minutes=45)]})
+    >>> convert_timedelta(df, ['durée'])
+    >>> print(df)
+    '''
+    for col in columns:
+        if col in df.columns:
+            df[col] = df[col].apply(    # type: ignore
+                lambda x: str(pd.to_timedelta(x)).split(" ")[-1] if pd.notnull(x) else None # type: ignore
+            )
+    return df
+
 def int_to_time(hhmm: int) -> pd.Timedelta:
     '''
     Récupère une durée au format HHMM et la convertit en pd.Timedelta.
@@ -17,7 +41,7 @@ def int_to_time(hhmm: int) -> pd.Timedelta:
     :param hhmm: Durée au format HHMM (ex: 1230 pour 12h30)
     :type hhmm: int
     ---------------
-    :return: Durée convertie en pd.Timedelta
+    :return: Chaîne de caractères représentant la durée au format HH:MM:SS
     :rtype: pd.Timedelta
     ---------------
     Exemple:
@@ -27,6 +51,25 @@ def int_to_time(hhmm: int) -> pd.Timedelta:
     hh = hhmm // 100
     mm = hhmm % 100
     return pd.Timedelta(hours=hh, minutes=mm)
+
+def time_to_string(timedelta: pd.Timedelta) -> str:
+    '''
+    Convertit un objet pd.Timedelta en chaîne de caractères au format HH:MM:SS.
+    ---------------
+    :param timedelta: L'objet pd.Timedelta à convertir
+    :type timedelta: pd.Timedelta
+    ---------------
+    :return: Chaîne de caractères représentant la durée au format HH:MM:SS
+    :rtype: str
+    ---------------
+    Exemple:
+    >>> time_to_string(pd.Timedelta(hours=1, minutes=30))
+    '01:30:00'
+    '''
+    total_seconds = int(timedelta.total_seconds())
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02}:{minutes:02}:{seconds:02}"
 
 def get_altitude(latitude: float, longitude: float) -> float:
     '''

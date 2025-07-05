@@ -1,7 +1,7 @@
-from sqlalchemy import Column, DateTime, Integer, String, Date, Boolean, Float, SmallInteger
+from sqlalchemy import Column, DateTime, Integer, String, Date, Boolean, Float, SmallInteger, Time
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
-from datetime import datetime
+from datetime import time, date
 
 DB_LOG = 'database.log'
 
@@ -95,8 +95,8 @@ class Airport(Base):
                 f"pays='{self.pays}')>")
     
 class Departure():
-    def __init__(self, origine: str, depart_prevu: datetime, depart: datetime | None = None,
-                 tps_avant_decollage: int | None = None, heure_decollage: datetime | None = None):
+    def __init__(self, origine: str, depart_prevu: time, depart: time | None = None,
+                 tps_avant_decollage: int | None = None, heure_decollage: time | None = None):
         self.origine = origine
         self.depart_prevu = depart_prevu
         self.depart = depart
@@ -104,8 +104,8 @@ class Departure():
         self.heure_decollage = heure_decollage
 
 class Arrival():
-    def __init__(self, destination: str, arrivee_prevue: datetime, arrivee: datetime | None = None,
-                 tps_apres_aterrissage: int | None = None, heure_aterrissage: datetime | None = None):
+    def __init__(self, destination: str, arrivee_prevue: time, arrivee: time | None = None,
+                 tps_apres_aterrissage: int | None = None, heure_aterrissage: time | None = None):
         self.destination = destination
         self.arrivee_prevue = arrivee_prevue
         self.arrivee = arrivee
@@ -118,42 +118,52 @@ class Flight(Base):
     Cette classe représente un vol dans la base de données.
     Attributs :
         - id_vol (int): Identifiant unique du vol (clé primaire)
-        - date (DateTime): Date et heure du vol
+        - date (Date): Date du vol
+        - jour_semaine (int): Jour de la semaine du vol (0=dimanche, 6=samedi)
+        - est_annule (bool): Indicateur si le vol est annulé
+        - est_detourne (bool): Indicateur si le vol est détourné
         - origine (str): Code IATA de l'aéroport d'origine
         - destination (str): Code IATA de l'aéroport de destination
-        - depart_prevu (DateTime): Heure de départ prévue
-        - arrivee_prevue (DateTime): Heure d'arrivée prévue
+        - depart_prevu (Time): Heure de départ prévue
+        - arrivee_prevue (Time): Heure d'arrivée prévue
+        - depart (Time): Heure de départ effective
+        - arrivee (Time): Heure d'arrivée effective
+        - distance (int): Distance du vol en kilomètres
+        - cie_marketing (str): Code IATA de la compagnie aérienne marketing
+        - cie_operante (str): Code IATA de la compagnie aérienne opérante
+        - tps_avant_decollage (int): Temps avant le décollage en minutes
+        - tps_apres_aterrissage (int): Temps après l'atterrissage en minutes
         - immat (str): Immatriculation de l'avion
         - est_jumeau (bool): Indicateur si le vol est un jumeau (code-share)
     '''
     __tablename__ = 'vols'
     id_vol = Column(Integer(), primary_key=True, autoincrement=True)
-    date = Column(DateTime(), nullable=False)
+    date_vol = Column(Date(), nullable=False)
     jour_semaine = Column(SmallInteger(), nullable=False)
     est_annule = Column(Boolean(), nullable=False)
     est_detourne = Column(Boolean(), nullable=False)
     origine = Column(String(3), nullable=False)
     destination = Column(String(3), nullable=False)
-    depart_prevu = Column(DateTime(), nullable=False)
-    arrivee_prevue = Column(DateTime(), nullable=False)
-    depart = Column(DateTime(), nullable=True)
-    arrivee = Column(DateTime(), nullable=True)
-    distance = Column(Integer(), nullable=False)
+    depart_prevu = Column(Time(), nullable=False)
+    arrivee_prevue = Column(Time(), nullable=False)
+    depart = Column(Time(), nullable=True)
+    arrivee = Column(Time(), nullable=True)
+    distance = Column(Float(), nullable=False)
     immat = Column(String(10), nullable=False)
     cie_marketing = Column(String(3), nullable=False)
     cie_operante = Column(String(3), nullable=False)
-    tps_avant_decollage = Column(Integer(), nullable=True)
-    tps_apres_aterrissage = Column(Integer(), nullable=True)
-    heure_decollage = Column(DateTime(), nullable=True)
-    heure_aterrissage = Column(DateTime(), nullable=True)
+    tps_avant_decollage = Column(Time(), nullable=True)
+    tps_apres_aterrissage = Column(Time(), nullable=True)
+    heure_decollage = Column(Time(), nullable=True)
+    heure_aterrissage = Column(Time(), nullable=True)
     est_jumeau = Column(Boolean(), default=False)
     id_meteo = Column(Integer(), nullable=True, default=0)
 
-    def __init__(self, date: datetime, depart: Departure, arrivee: Arrival, jour_semaine: int, id: int | None = None,
+    def __init__(self, date_vol: date, depart: Departure, arrivee: Arrival, jour_semaine: int, id: int | None = None,
                  est_annule: bool = False, est_detourne: bool = False, distance: int = 0, immat: str = '',
                  cie_marketing: str = '', cie_operante: str = '', est_jumeau: bool = False, id_meteo: int = 0):
         self.id = id
-        self.date = date
+        self.date_vol = date_vol
         self.jour_semaine = jour_semaine
         self.origine = depart.origine
         self.destination = arrivee.destination
@@ -175,7 +185,7 @@ class Flight(Base):
         self.id_meteo = id_meteo
         
     def __repr__(self):
-        return (f"<Flight(id={self.id}, date={self.date}, "
+        return (f"<Flight(id={self.id}, date={self.date_vol}, "
                 f"origine='{self.origine}', destination='{self.destination}', "
                 f"depart_prevu={self.depart_prevu}, arrivee_prevue={self.arrivee_prevue}, "
                 f"immat='{self.immat}', est_jumeau={self.est_jumeau}, id_meteo={self.id_meteo})>")
@@ -240,7 +250,7 @@ class Airplane(Base):
     derniere_revision = Column(DateTime(), nullable=True)
     capacite = Column(Integer(), nullable=False)
 
-    def __init__(self, immat: str, modele: str, constructeur: str, capacite: int, annee_fabrication: int, derniere_revision: datetime | None = None):
+    def __init__(self, immat: str, modele: str, constructeur: str, capacite: int, annee_fabrication: int, derniere_revision: date | None = None):
         self.immat = immat
         self.modele = modele
         self.constructeur = constructeur

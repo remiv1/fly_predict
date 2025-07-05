@@ -20,7 +20,7 @@ db_url = URL.create(
 )
 
 #Créer l'engin SQLAlchemy
-engine = create_engine(db_url, echo=True)
+engine = create_engine(db_url, echo=False)
 
 #Créer les tables de la base de données
 Base.metadata.create_all(engine)
