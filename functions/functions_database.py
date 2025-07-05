@@ -11,9 +11,10 @@ T = TypeVar('T')
 
 DB_LOG = "database.log"
 
+
 def batches_generator[T](data_list: list[T], batch_size: int = 5000) -> Iterator[List[T]]:
     for i in range(0, len(data_list), batch_size):
-        yield data_list[i:i+batch_size]
+        yield data_list[i:i + batch_size]
 
 
 @topgun_logger("Injection des aéroports dans la base de données")
@@ -30,10 +31,10 @@ def airports_inject(parquet_file: str) -> bool:
     try:
 
         # Gestion sous forme de dictionnaire pour les colonnes
-        airports_data = df.to_dict(orient='records') # type: ignore
+        airports_data = df.to_dict(orient='records')  # type: ignore
 
         # Création des objets à partir des dictionnaires
-        airports_objects = [Airport(**data) for data in airports_data] # type: ignore
+        airports_objects = [Airport(**data) for data in airports_data]  # type: ignore
 
         # Ajout des objets à la session
         local_session.bulk_save_objects(airports_objects)   # type: ignore
@@ -49,13 +50,14 @@ def airports_inject(parquet_file: str) -> bool:
         local_session.close()
     return return_value
 
+
 @topgun_logger("Injection des vols dans la base de données")
 def flights_inject(parquet_file: str) -> list[bool]:
     """
     Fonction pour injecter les données des vols dans la base de données.
     Elle lit un fichier parquet contenant les informations des vols et les insère dans la table 'vols'.
     """
-    #Définition de la taille des lots pour l'insertion
+    # Définition de la taille des lots pour l'insertion
     BATCH_SIZE = 5000
 
     # Chargement des données
@@ -69,10 +71,10 @@ def flights_inject(parquet_file: str) -> list[bool]:
     # Sélection des colonnes pertinentes pour les départs, arrivées et vols
     df_departure = df[['origine', 'depart_prevu', 'depart',
                        'tps_avant_decollage', 'heure_decollage']].copy()  # Sélection des colonnes pertinentes pour les départs
-    df_arrival = df[['destination', 'arrivee_prevue', 'arrivee',
-                     'tps_apres_aterrissage', 'heure_aterrissage']].copy()  # Sélection des colonnes pertinentes pour les arrivées
-    df_flights = df[['date_vol', 'jour_semaine', 'est_annule', 'est_detourne', 'distance', 'immat',
-                     'cie_marketing', 'cie_operante', 'est_jumeau', 'id_meteo']].copy()  # Sélection des colonnes pertinentes pour les vols
+    df_arrival = df[['destination', 'arrivee_prevue', 'arrivee', 'tps_apres_aterrissage',
+                     'heure_aterrissage']].copy()  # Sélection des colonnes pertinentes pour les arrivées
+    df_flights = df[['date_vol', 'jour_semaine', 'est_annule', 'est_detourne', 'distance', 'immat', 'cie_marketing',
+                     'cie_operante', 'est_jumeau', 'id_meteo']].copy()  # Sélection des colonnes pertinentes pour les vols
     log(f'Chargement de {len(df)} lignes depuis {parquet_file}', DB_LOG)  # type: ignore
 
     # Gestion sous forme de dictionnaire pour les colonnes
@@ -92,9 +94,9 @@ def flights_inject(parquet_file: str) -> list[bool]:
         # Création des objets à partir des dictionnaires
         flights_objects = [     # type: ignore
             Flight(     # type: ignore
-                **data, # type: ignore
+                **data,  # type: ignore
                 depart=Departure(**dep_data),   # type: ignore
-                arrivee=Arrival(**arr_data) # type: ignore
+                arrivee=Arrival(**arr_data)  # type: ignore
             ) for data, dep_data, arr_data in batch
         ]
         try:

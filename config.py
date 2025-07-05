@@ -5,10 +5,11 @@ from dotenv import load_dotenv
 env_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '.env'))
 
 # Injection des variables d'environnement depuis le fichier .env
-load_dotenv(env_path, override=True) 
+load_dotenv(env_path, override=True)
+
 
 class Config:
-    #Gestion de la base de données
+    # Gestion de la base de données
     DB_USER = os.getenv("DB_USER")
     DB_PASSWORD = os.getenv("DB_PASSWORD")
     DB_HOST = os.getenv("DB_HOST")

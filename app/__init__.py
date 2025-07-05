@@ -3,7 +3,7 @@ from config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.engine.url import URL
-from app.models import Base, User
+from app.models import Base
 
 app = Flask(__name__)
 
@@ -19,14 +19,14 @@ db_url = URL.create(
     query={"charset": "utf8mb4"}
 )
 
-#Créer l'engin SQLAlchemy
+# Créer l'engin SQLAlchemy
 engine = create_engine(db_url, echo=False)
 
-#Créer les tables de la base de données
+# Créer les tables de la base de données
 Base.metadata.create_all(engine)
 
-#Créer une session de base de données
+# Créer une session de base de données
 Session = sessionmaker(bind=engine)
 db_session = Session()
 
-from .routes import *
+from .routes import *  # noqa: E402,F403,F401

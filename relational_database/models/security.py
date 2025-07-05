@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, DateTime
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 import json
@@ -7,6 +7,7 @@ import secrets
 import string
 
 Base = declarative_base()
+
 
 class Tokens(Base):
     '''
@@ -25,7 +26,7 @@ class Tokens(Base):
     ------------------
     '''
 
-    #Déclaration de la tables et de ses attributs
+    # Déclaration de la tables et de ses attributs
     __tablename__ = '90_tokens'
     __table_args__ = {'extend_existing': True}
     id = Column(Integer, primary_key=True)
@@ -38,7 +39,7 @@ class Tokens(Base):
         self.hashed_token = hashed_token
         self.created_at = func.now()
 
-    def create_token(self, type_token: str)-> str:
+    def create_token(self, type_token: str) -> str:
         '''
         Creation d'un token de sécurité.
         Il prend en entrée le type de token (ex. 'admin_db', 'user_admin', ...)
@@ -54,11 +55,11 @@ class Tokens(Base):
         # Création des liste de caractères à utiliser pour le token
         alphabet = string.ascii_letters + string.digits
         special_characters = '!@#$%^&*()-_=+{}[]:;"\'<>.,?/'
-        
+
         # Combine combine les deux types dans une chaîne de 12 caractères
         all_chars = alphabet + special_characters
         token = ''.join(secrets.choice(all_chars) for _ in range(16))
-        
+
         # Hashe le jeton avec SHA-256
         hashed_token = hashlib.sha256(token.encode()).hexdigest()
 
@@ -86,7 +87,7 @@ class Tokens(Base):
             hashed_token = token_data[type_token]
         except (json.JSONDecodeError, IndexError):
             return False  # Si le JSON est invalide ou vide, retourne False
-        
+
         # Recherche du dernier token dans la base de données
         last_token = 'token_from_db'  # Simuler la récupération du dernier token de la base de données
 

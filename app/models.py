@@ -7,6 +7,7 @@ DB_LOG = 'database.log'
 
 Base = declarative_base()
 
+
 class User(Base):
     '''
     Classe de modèle pour les utilisateurs
@@ -35,7 +36,9 @@ class User(Base):
     falseTest = Column(Integer, nullable=True, default=0)
     Locked = Column(Boolean, nullable=True, default=False)
 
-    def __init__(self, Prenom: str ='', Nom: str ='', mail: str = '', identifiant: str = '', shaMdp: str = '', Début: str = '', Fin: str = '', falseTest: int=0, Locked: bool=False):
+    def __init__(self, Prenom: str = '', Nom: str = '', mail: str = '',
+                 identifiant: str = '', shaMdp: str = '', Début: str = '',
+                 Fin: str = '', falseTest: int = 0, Locked: bool = False):
         self.Prenom = Prenom
         self.Nom = Nom
         self.mail = mail
@@ -48,9 +51,10 @@ class User(Base):
 
     def __repr__(self):
         return (f"<User(id={self.id}, Prenom='{self.Prenom}', Nom='{self.Nom}', "
-            f"mail='{self.mail}', identifiant='{self.identifiant}', "
-            f"shaMdp='{self.shaMdp}', "
-            f"Début={self.Début}, Fin={self.Fin}, Locked={self.Locked})>")
+                f"mail='{self.mail}', identifiant='{self.identifiant}', "
+                f"shaMdp='{self.shaMdp}', "
+                f"Début={self.Début}, Fin={self.Fin}, Locked={self.Locked})>")
+
 
 class Airport(Base):
     '''
@@ -87,13 +91,14 @@ class Airport(Base):
         self.altitude = altitude
         self.ville = ville
         self.pays = pays
-        
+
     def __repr__(self):
         return (f"<Airport(iata='{self.iata}', nom='{self.nom}', "
                 f"latitude={self.latitude}, longitude={self.longitude}, "
                 f"altitude={self.altitude}, ville='{self.ville}', "
                 f"pays='{self.pays}')>")
-    
+
+
 class Departure():
     def __init__(self, origine: str, depart_prevu: time, depart: time | None = None,
                  tps_avant_decollage: int | None = None, heure_decollage: time | None = None):
@@ -103,6 +108,7 @@ class Departure():
         self.tps_avant_decollage = tps_avant_decollage
         self.heure_decollage = heure_decollage
 
+
 class Arrival():
     def __init__(self, destination: str, arrivee_prevue: time, arrivee: time | None = None,
                  tps_apres_aterrissage: int | None = None, heure_aterrissage: time | None = None):
@@ -111,6 +117,7 @@ class Arrival():
         self.arrivee = arrivee
         self.tps_apres_aterrissage = tps_apres_aterrissage
         self.heure_aterrissage = heure_aterrissage
+
 
 class Flight(Base):
     '''
@@ -183,12 +190,13 @@ class Flight(Base):
         self.immat = immat
         self.est_jumeau = est_jumeau
         self.id_meteo = id_meteo
-        
+
     def __repr__(self):
         return (f"<Flight(id={self.id}, date={self.date_vol}, "
                 f"origine='{self.origine}', destination='{self.destination}', "
                 f"depart_prevu={self.depart_prevu}, arrivee_prevue={self.arrivee_prevue}, "
                 f"immat='{self.immat}', est_jumeau={self.est_jumeau}, id_meteo={self.id_meteo})>")
+
 
 class Weather(Base):
     '''
@@ -226,12 +234,13 @@ class Weather(Base):
         self.nuages_haut = nuages_haut
         self.vent_10m = vent_10m
         self.temp_sol_7cm = temp_sol_7cm
-        
+
     def __repr__(self):
         return (f"<Weather(id_meteo={self.id_meteo}, "
                 f"temperature_2m={self.temperature_2m}, pluie={self.pluie}, "
                 f"neige={self.neige}, vent_10m={self.vent_10m})>")
-    
+
+
 class Airplane(Base):
     '''
     Classe de modèle pour les avions
@@ -250,7 +259,14 @@ class Airplane(Base):
     derniere_revision = Column(DateTime(), nullable=True)
     capacite = Column(Integer(), nullable=False)
 
-    def __init__(self, immat: str, modele: str, constructeur: str, capacite: int, annee_fabrication: int, derniere_revision: date | None = None):
+    def __init__(
+            self,
+            immat: str,
+            modele: str,
+            constructeur: str,
+            capacite: int,
+            annee_fabrication: int,
+            derniere_revision: date | None = None):
         self.immat = immat
         self.modele = modele
         self.constructeur = constructeur

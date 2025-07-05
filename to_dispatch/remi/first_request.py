@@ -1,6 +1,6 @@
 import requests
 import os
-from dotenv import load_dotenv # type: ignore
+from dotenv import load_dotenv  # type: ignore
 import time
 
 load_dotenv()
@@ -40,16 +40,16 @@ BASE_URL = "https://api.lufthansa.com/v1/mds-references/airports"
 
 # En-têtes de la requête
 headers = {
-    "Authorization": f"Bearer {token}", # type: ignore
+    "Authorization": f"Bearer {token}",  # type: ignore
     "Accept": "application/json"
 }
 for i in range(170):
     limit = 100
-    offset = i*100
+    offset = i * 100
     url = f'{BASE_URL}?limit={limit}&offset={offset}'
     print(url)
     # Envoi de la requête
-    if i%5 == 0:
+    if i % 5 == 0:
         time.sleep(1)
     response = requests.get(f"{url}", headers=headers)
     # Vérification de la réponse

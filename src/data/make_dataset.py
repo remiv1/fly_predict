@@ -26,7 +26,7 @@ if steps_completed == 0:
 else:
     airports_file = join_os(dirname(data.__file__), 'processed', 'airports.parquet')
     flights_files: list[str] = []
-    for i in[2018, 2019, 2020, 2021, 2022]:
+    for i in [2018, 2019, 2020, 2021, 2022]:
         flights_files.append(join_os(dirname(data.__file__), 'processed', f'flights_completed_{i}_processed.parquet'))
 
 # Passage à l'injection des données dans la base de données
@@ -48,4 +48,3 @@ if steps_completed == 2:
         with open(TEXT_FILE_STEPS, 'w') as f:
             f.write(str(3))
     steps_completed = 3
-    

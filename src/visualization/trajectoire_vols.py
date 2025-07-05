@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from PIL import Image
 from io import BytesIO
 
+
 def geo_to_cartesian(lat: float, lon: float, radius: float = 1) -> np.ndarray:
     '''
     Convertit latitude/longitude en coordonnées cartésiennes sur une sphère
@@ -24,6 +25,7 @@ def geo_to_cartesian(lat: float, lon: float, radius: float = 1) -> np.ndarray:
     # Retourne les coordonnées cartésiennes
     return np.array([x, y, z])
 
+
 def slerp(p0: np.ndarray, p1: np.ndarray, t_array: np.ndarray) -> np.ndarray:
     '''
     Interpolation sphérique (grand cercle) entre deux vecteurs unitaires
@@ -40,7 +42,7 @@ def slerp(p0: np.ndarray, p1: np.ndarray, t_array: np.ndarray) -> np.ndarray:
     return [(np.sin((1 - t) * omega) / so) * p0 + (np.sin(t * omega) / so) * p1 for t in t_array]
 
 
-def plot_air_route(loc_depart, loc_arrivee, nb_points=100, dpi=300, size=(8,6)):
+def plot_air_route(loc_depart, loc_arrivee, nb_points=100, dpi=300, size=(8, 6)):
     """Génère une trajectoire géodésique 3D et retourne une image PIL"""
     p0 = geo_to_cartesian(*loc_depart)
     p1 = geo_to_cartesian(*loc_arrivee)
@@ -59,14 +61,14 @@ def plot_air_route(loc_depart, loc_arrivee, nb_points=100, dpi=300, size=(8,6)):
     ax = fig.add_subplot(111, projection='3d')
 
     # Wireframe de la Terre
-    u, v = np.mgrid[0:2*np.pi:60j, 0:np.pi:30j]
-    ax.plot_wireframe(np.cos(u)*np.sin(v), np.sin(u)*np.sin(v), np.cos(v), color='lightgray', alpha=0.4)
+    u, v = np.mgrid[0:2 * np.pi:60j, 0:np.pi:30j]
+    ax.plot_wireframe(np.cos(u) * np.sin(v), np.sin(u) * np.sin(v), np.cos(v), color='lightgray', alpha=0.4)
 
     ax.plot(x, y, z, color='crimson', linewidth=2)
     ax.scatter(*p0, color='navy', s=50)
     ax.scatter(*p1, color='darkgreen', s=50)
 
-    ax.set_box_aspect([1,1,1])
+    ax.set_box_aspect([1, 1, 1])
     ax.axis('off')
     plt.tight_layout()
 

@@ -5,9 +5,10 @@ from pathlib import Path
 import shutil
 from dotenv import load_dotenv  # type: ignore
 import json
-from logs import log 
+from logs import log
 
 DATA_LOG = 'data.log'
+
 
 def download_data(source: str, format: str) -> list[str]:
     '''
@@ -30,7 +31,7 @@ def download_data(source: str, format: str) -> list[str]:
         "username": getenv('KAGGLE_API_USERNAME'),
         "key": getenv('KAGGLE_API_SECRET')
     }
-    #enregistrement du json dans un fichier ~/.kaggle/kaggle.json
+    # enregistrement du json dans un fichier ~/.kaggle/kaggle.json
     kaggle_dir = Path.home() / ".kaggle"
     kaggle_dir.mkdir(exist_ok=True)
     with open(kaggle_dir / "kaggle.json", "w") as f:
@@ -48,7 +49,7 @@ def download_data(source: str, format: str) -> list[str]:
         makedirs(join_os(data_path, 'raw'))
     extraction_dir = abspath(join_os(data_path, 'raw'))
 
-    #Création de la variable de retour
+    # Création de la variable de retour
     files_list: list[str] = []
 
     # Extraction des fichiers du dataset téléchargé
@@ -64,7 +65,6 @@ def download_data(source: str, format: str) -> list[str]:
                 if not exists_os(dest_file.parent):
                     makedirs(dest_file.parent)
                 shutil.copy2(src=source_file, dst=dest_file)
-
 
     # Suppression du dossier temporaire créé par kagglehub
     if exists_os(path) and isdir(path):
