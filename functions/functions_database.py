@@ -12,7 +12,7 @@ T = TypeVar('T')
 DB_LOG = "database.log"
 
 
-def batches_generator[T](data_list: list[T], batch_size: int = 5000) -> Iterator[List[T]]:
+def batches_generator(data_list: List[T], batch_size: int = 5000) -> Iterator[List[T]]:
     for i in range(0, len(data_list), batch_size):
         yield data_list[i:i + batch_size]
 

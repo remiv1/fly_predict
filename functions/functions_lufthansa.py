@@ -124,10 +124,9 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
                 data_empty.append('')
             else:
                 log(
-                    f'Erreur lors de la récupération de l\'aéroport {iata}: \n{
-                        response.status_code}, {
-                        response.text}', DATA_LOG)
+                    f'Erreur lors de la récupération de l\'aéroport {iata}: \n{response.status_code}, {response.text}', DATA_LOG)
                 data_empty.append(iata)
+
         time.sleep(1)  # Pause pour éviter de surcharger l'API
 
     # Retourner les données et les codes IATA pour lesquels aucune donnée n'a été trouvée
