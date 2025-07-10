@@ -5,16 +5,17 @@ import shutil
 from datetime import timedelta
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
-from os import makedirs, listdir
+from os import makedirs, listdir, remove as remove_file
 from os.path import abspath, dirname, join as join_os, exists as exists_os, basename
 from functions import functions_lufthansa as f_l
 from functions import functions_chargement as f_c
 from functions.functions_time_weather import int_to_time, time_to_string
-from typing import Any, Callable, TypeVar, ParamSpec, Tuple
+from typing import Any, Callable, TypeVar, ParamSpec, Tuple, List
 from logs import log
 from functools import wraps
 
 DATA_LOG = 'data.log'
+AIRPORT_FILE = 'airports.parquet'
 
 P = ParamSpec("P")
 R = TypeVar("R")
@@ -78,7 +79,7 @@ def airports_process(airports_file: str) -> str:
     # Nettoyage des données
     df = df.loc[~(df['iata'] == '\\N')]  # Suppression des lignes sans code IATA # type: ignore
     # type: ignore  # Suppression des lignes avec des valeurs manquantes
-    df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city'])
+    df = df.dropna(subset=['iata', 'name', 'latitude', 'longitude', 'city'])    # type: ignore
 
     # Conservation des seules colonnes souhaitées
     df = df[[
@@ -100,7 +101,7 @@ def airports_process(airports_file: str) -> str:
     # Création du dossier 'processed' s'il n'existe pas
     if not exists_os(path):
         makedirs(path)
-    file_name = 'airports.parquet'
+    file_name = AIRPORT_FILE
     parquet_file_name = join_os(path, file_name)
     df.to_parquet(parquet_file_name, index=False)
 
@@ -541,7 +542,6 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     # Retour de la fonction
     return df, output_path
 
-
 @topgun_logger("Téléchargement et traitement des données")
 def init_processed_data() -> Tuple[str, list[str]]:
     '''Initialise le dossier de données et crée un log de départ pour le traitement des données
@@ -569,12 +569,12 @@ def init_processed_data() -> Tuple[str, list[str]]:
         log(f'Fichier airports.csv traité et enregistré dans {join_os(data_processed_path, "airports.parquet")}', DATA_LOG)
         airports = airports_process(airports_file[0])
         log(f'Fichier airports.csv traité et enregistré dans {airports}', DATA_LOG)
-    elif not exists_os(join_os(data_processed_path, 'airports.parquet')):
+    elif not exists_os(join_os(data_processed_path, AIRPORT_FILE)):
         airports_file = join_os(data_raw_path, 'airport.csv')
         airports = airports_process(airports_file)
         log(f'Fichier airports.csv traité et enregistré dans {airports}', DATA_LOG)
     else:
-        airports = join_os(data_processed_path, 'airports.parquet')
+        airports = join_os(data_processed_path, AIRPORT_FILE)
 
     # Traitement des données de vols et récupération des informations géographiques
     flights_return: list[str] = []
@@ -606,3 +606,62 @@ def init_processed_data() -> Tuple[str, list[str]]:
 
     log('Traitement des données de vols terminé.', DATA_LOG)
     return airports, flights_return
+
+@topgun_logger("Création du fichier de données de vols unique")
+def create_flights_dataset(flights_files: list[str]) -> bool:
+    '''Crée un fichier de données unique à partir des fichiers de vols traités.
+    -------------------
+    :param flights_files: Liste des fichiers de vols à traiter.
+    :return: Chemin du fichier de données créé.
+    '''
+    import data
+
+    # Chargement des données
+    dfs: List[pd.DataFrame] = []
+    for flights_file in flights_files:
+        df = pd.read_parquet(flights_file)
+        dfs.append(df)
+    all_flights = pd.concat(dfs, ignore_index=True)
+
+    # Sauvegarde du fichier de données
+    output_path = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
+
+    try:
+        all_flights.to_parquet(output_path, index=False)
+        log(f"Fichier de données créé avec succès : {output_path}", DATA_LOG)
+        # Suppression des fichiers intermédiaires
+        for flights_file in flights_files:
+            try:
+                remove_file(flights_file)
+                log(f"Fichier intermédiaire supprimé avec succès : {flights_file}", DATA_LOG)
+            except Exception as e:
+                log(f"Erreur lors de la suppression du fichier {flights_file} : {e}", DATA_LOG)
+        return True
+    except Exception as e:
+        log(f"Erreur lors de la création du fichier de données : {e}", DATA_LOG)
+        return False
+
+@topgun_logger("Suppression des fichiers bruts de données")
+def remove_raw_data_files() -> List[bool]:
+    '''Supprime les fichiers bruts de données pour libérer de l'espace disque.
+    -------------------
+    :return: None
+    '''
+    import data
+
+    raw_data_path = join_os(dirname(data.__file__), 'raw')
+    if exists_os(raw_data_path):
+        return_log: List[bool] = []
+        for file in listdir(raw_data_path):
+            file_path = join_os(raw_data_path, file)
+            try:
+                remove_file(file_path)
+                log(f"Fichier brut supprimé avec succès : {file_path}", DATA_LOG)
+                return_log.append(True)
+            except Exception as e:
+                log(f"Erreur lors de la suppression du fichier {file_path} : {e}", DATA_LOG)
+                return_log.append(False)
+        return return_log
+    else:
+        log(f"Aucun fichier brut à supprimer dans : {raw_data_path}", DATA_LOG)
+        return [True]

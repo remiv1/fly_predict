@@ -1,28 +1,17 @@
-Création des données
-- [X] Identifier les sources de données nécessaires
-- [X] Collecter les données à partir des sources identifiées
-- [X] Vérifier la qualité des données collectées
-- [X] Organiser les données dans un format structuré
-- [X] Sauvegarder les données dans des fichiers parquet
-- [X] Documenter les sources de données et leur structure
-- [X] Refaire le fichier de données 2018
-Nettoyage des données
-- [X] Supprimer les doublons dans le fichier de données
-- [X] Vérifier les valeurs manquantes et les traiter
-- [X] Normaliser les formats de date et d'heure
-- [X] Convertir les chaînes de caractères en minuscules
-- [X] Supprimer les espaces inutiles dans les champs de texte
-- [X] Vérifier les types de données pour chaque colonne
-- [X] Convertir les colonnes numériques en types appropriés
-- [X] Traiter les valeurs aberrantes dans les données numériques
-- [X] Sauvegarder le fichier nettoyé dans un nouveau format (parquet)
-- [X] Vérifier l'intégrité des données après nettoyage
-- [ ] Mettre à jour le fichier de documentation avec les modifications apportées
-- [ ] Effectuer une revue de code pour les scripts de nettoyage
-- [ ] Tester le script de nettoyage sur un échantillon de données
-- [ ] Automatiser le processus de nettoyage avec un script
+[Dernier pt passage] Etapes principales du projet
+- [ ] Création du modèle de données et entrainement
+- [ ] Implémentation de l'API
+- [ ] Conteneurisation de l'application
+- [ ] Automatisations
+- [ ] Cronjob
+[Optionnel]
+- [ ] CI/CD
+- [ ] Tests Unitaires (validation des fonctionnalités dans la durée)
+
+
+
 Création du modèle de données et entrainement. Création de la base de données
-- [ ] Définir les objectifs du modèle de données
+- [X] Définir les objectifs du modèle de données
 - [ ] Créer une visualisation graphique des données normalisées
 - [ ] Sélectionner les algorithmes d'apprentissage automatique appropriés
 - [ ] Diviser les données en ensembles d'entraînement et de test

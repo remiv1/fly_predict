@@ -8,3 +8,5 @@ if not exists_os(data_dir):
     # Création du fichier d'initialisation pour le dossier data
     with open(join_os(data_dir, '__init__.py'), 'w') as f:
         f.write('# Dossier de donnees pour le projet Airlines\n')
+
+from src.data import make_dataset   # type: ignore[import]

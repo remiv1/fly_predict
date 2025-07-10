@@ -1,6 +1,7 @@
 from os.path import dirname, join as join_os, exists
 from functions import functions_treatement as f_t
 from functions import functions_database as f_db
+from typing import List
 import data
 
 # Vérification des étapes déjà réalisées
@@ -31,8 +32,8 @@ else:
 
 # Passage à l'injection des données dans la base de données
 if steps_completed == 1:
-    database = f_db.airports_inject(airports_file)
-    if database:
+    database_airports: bool = f_db.airports_inject(airports_file)
+    if database_airports:
         with open(TEXT_FILE_STEPS, 'w') as f:
             f.write(str(2))
     steps_completed = 2
@@ -40,11 +41,26 @@ if steps_completed == 1:
 # Injection des données des vols dans la base de données
 if steps_completed == 2:
     return_values: list[bool] = []
-    print(flights_files)
     for flights_file in flights_files:
-        database = f_db.flights_inject(flights_file)
-        return_values.append(database)
+        db_inject: List[bool] = f_db.flights_inject(flights_file)
+        return_values.extend(db_inject)
     if False not in return_values:
         with open(TEXT_FILE_STEPS, 'w') as f:
             f.write(str(3))
     steps_completed = 3
+
+# Création d'un seul fichier de données avec tous les vols
+if steps_completed == 3:
+    unique_file = f_t.create_flights_dataset(flights_files)
+    if unique_file:
+        with open(TEXT_FILE_STEPS, 'w') as f:
+            f.write(str(4))
+        steps_completed = 4
+
+# Suppression des fichiers de données brutes
+if steps_completed == 4:
+    delete_raw = f_t.remove_raw_data_files()
+    if False not in delete_raw:
+        with open(TEXT_FILE_STEPS, 'w') as f:
+            f.write(str(5))
+    steps_completed = 5
