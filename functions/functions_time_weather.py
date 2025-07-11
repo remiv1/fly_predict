@@ -75,6 +75,28 @@ def time_to_string(timedelta: pd.Timedelta) -> str:
     return f"{hours:02}:{minutes:02}:{seconds:02}"
 
 
+def periode_jour(h: str) -> str:
+    '''
+    Détermine la période de la journée en fonction de l'heure donnée.
+    ---------------
+    :param h: Heure au format 'HH:MM:SS'
+    :type h: str
+    ---------------
+    :return: Période de la journée ('matin', 'aprem', 'soir', 'nuit')
+    :rtype: str
+    '''
+    dt = pd.to_datetime(h, format='%H:%M:%S', errors='coerce')  # type: ignore
+    hr = dt.hour
+    if 6 <= hr < 12: return 'matin'
+    elif 12 <= hr < 18: return 'aprem'
+    elif 18 <= hr < 22: return 'soir'
+    else: return 'nuit'
+
+
+def time_to_float(time_str: pd.Timestamp) -> float:
+    h, m, s = map(int, time_str.split(':')) # type: ignore
+    return h * 60 + m + s / 60
+
 def get_altitude(latitude: float, longitude: float) -> float:
     '''
     Récupère l'altitude d'une localisation donnée en utilisant l'API Open-Elevation.

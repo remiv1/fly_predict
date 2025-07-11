@@ -5,6 +5,7 @@ typings/
 
 # C extensions
 *.so
+*.joblib
 
 # Distribution / packaging
 venv/
