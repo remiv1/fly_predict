@@ -4,16 +4,20 @@ services:
   app:
     build:
       context: ./app
-      dockerfile: Dockerfile.app
+      dockerfile: Dockerfile.site
     ports:
       - "5000:80"
     volumes:
       - ./app/src:/app/src
 
-  db:
-    build:
-      context: ./db
-      dockerfile: Dockerfile.db
+  bdd-container:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
     ports:
       - "3306:3306"
     volumes:
@@ -21,12 +25,19 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ./src
       dockerfile: Dockerfile.api
     volumes:
-      - ./api/src:/api/src
-      - ./api/logs:/api/logs
-      - ./api/data:/api/data
+      - ./api/src:../src
+      - ./api/logs:../logs
+      - ./api/data:../data
 
 volumes:
   db_data:
+    driver: local
+  api_data:
+    driver: local
+  api_logs:
+    driver: local
+  api_src:
+    driver: local
