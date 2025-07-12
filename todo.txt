@@ -1,5 +1,5 @@
 [Dernier pt passage] Etapes principales du projet
-- [ ] Création du modèle de données et entrainement
+- [X] Création du modèle de données et entrainement
 - [ ] Implémentation de l'API
 - [ ] Conteneurisation de l'application
 - [ ] Automatisations

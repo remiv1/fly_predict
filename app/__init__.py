@@ -1,5 +1,5 @@
 from flask import Flask
-from config import Config
+from app.config import Config
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.engine.url import URL

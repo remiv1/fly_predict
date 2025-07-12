@@ -1,191 +1,16 @@
 from joblib import dump # type: ignore[import]
 from os.path import join as join_os, dirname
-from sklearn.compose import ColumnTransformer
-from sklearn.experimental import enable_hist_gradient_boosting  # type: ignore[import]
 from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingRegressor
 from sklearn.multioutput import MultiOutputRegressor
-from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, LabelEncoder
-from sklearn.model_selection import train_test_split    # type: ignore[import]
-from imblearn.over_sampling import SMOTE    # type: ignore[import]
-from typing import Tuple, Any
-from functions.functions_time_weather import periode_jour, time_to_float
-import pandas as pd
+from typing import Any, List
+from logs import log
 import numpy as np
 import data
+from datetime import date
 
 DATA_FILE = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
 COL_HEURES = ['depart', 'arrivee', 'depart_prevu', 'arrivee_prevue', 'heure_decollage', 'heure_aterrissage']
-
-def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    '''
-    Crée deux jeux de données à partir du fichier de données.
-    L'un pour la classification des vols (annulé, détourné, autres) et l'autre pour la régression des retards.
-    Args:
-        data_file (str): Chemin vers le fichier de données au format parquet.
-    Returns:
-        pd.DataFrame: DataFrame contenant les données traitées pour la classification et la régression.
-    '''
-
-    # Chargement des données
-    random_seed = np.random.Generator(np.random.PCG64(0)).integers(0, 100000)
-    df: pd.DataFrame = pd.read_parquet(data_file, engine='pyarrow').sample(frac=0.20, random_state=random_seed)  # type: ignore
-
-    # Gestion des données horaires
-    for col in COL_HEURES:
-        df[col] = df[col].replace('24:00:00', '00:00:00')   # type: ignore
-        df[col] = pd.to_datetime(df[col], format='%H:%M:%S', errors='coerce')   # type: ignore
-
-    # Gestion des dates
-    df['annee_vol'] = pd.to_datetime(df['date_vol']).dt.year    # type: ignore
-    df['mois_vol'] = pd.to_datetime(df['date_vol']).dt.month    # type: ignore
-    df['jour_vol'] = pd.to_datetime(df['date_vol']).dt.day      # type: ignore
-
-    # Création de la colonne 'statut_vol'
-    conditions = [
-        df['est_annule'] == True,
-        df['est_detourne'] == True
-    ]
-    choices = ['annule', 'detourne']
-    df['statut_vol'] = np.select(conditions, choices, default='autres')
-
-    # Création d'une période de journée pour le départ
-    df['depart_prevu_periode'] = df['depart_prevu'].apply(periode_jour) # type: ignore
-
-    # Gestion des mois
-    conditions = [
-        df['mois_vol'].isin([12, 1, 2]),    # type: ignore
-        df['mois_vol'].isin([3, 4, 5]),   # type: ignore
-        df['mois_vol'].isin([6, 7, 8]),   # type: ignore
-        df['mois_vol'].isin([9, 10, 11])  # type: ignore
-    ]
-    choices = ['hiver', 'printemps', 'ete', 'automne']
-    df['saison_vol'] = np.select(conditions, choices, default='autres')
-
-    # Gestion des jours de la semaine
-    df['est_weekend'] = df['jour_vol'].apply(lambda x: 1 if x in [5, 6] else 0)  # type: ignore
-
-    # Création des features pour la régression
-    df['retard_depart'] = (df['depart'] - df['depart_prevu']).dt.total_seconds() / 60
-    df['retard_depart'] = df['retard_depart'].apply(lambda x: x if x > 5 else 0)    # type: ignore
-    df['retard_arrivee'] = (df['arrivee'] - df['arrivee_prevue']).dt.total_seconds() / 60
-    df['retard_arrivee'] = df['retard_arrivee'].apply(lambda x: x if x > 5 else 0)  # type: ignore
-
-    # Gestion des horaires qui devront être traités comme circulaires
-    circular_time = ['depart_prevu', 'arrivee_prevue']
-    for col in circular_time:
-        dt_col = pd.to_datetime(df[col], format='%H:%M:%S', errors='coerce')    # type: ignore
-        minutes_depuis_minuit = dt_col.dt.hour * 60 + dt_col.dt.minute
-        df[f'{col}_sin'] = np.sin(2 * np.pi * minutes_depuis_minuit / 1440)
-        df[f'{col}_cos'] = np.cos(2 * np.pi * minutes_depuis_minuit / 1440)
-
-    # Gestion des durée qui devront représentées comme des entiers
-    length_time = ['tps_avant_decollage', 'tps_apres_aterrissage']
-    for col in length_time:
-        df[col] = df[col].apply(time_to_float)  # type: ignore
-
-
-    # Création de deux jeux de données : un pour la classification (annulé, détourné, autres) et un pour la régression
-    df_vols_autres = df.loc[(df['est_annule'] == False) & (df['est_detourne'] == False)].copy()
-    df_class = df.iloc[:, [37, 38, 39, 2, 3, 10, 23, 30, 32, 36]].copy()
-    df_regress = df_vols_autres.iloc[:, [38, 39, 2, 3, 42, 43, 44, 45, 14, 15, 40, 41, 10, 23, 30]].copy()
-
-    # Retour des deux DataFrames
-    return df_class, df_regress
-
-def create_classification_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any], ColumnTransformer, LabelEncoder]:
-    '''
-    Crée les caractéristiques pour la classification des vols.
-    Args:
-        df (pd.DataFrame): DataFrame contenant les données pour la classification.
-    Returns:
-        pd.DataFrame: DataFrame avec les caractéristiques pour la classification.
-    '''
-
-    # Encodage des colonnes catégorielles
-    cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'depart_prevu_periode', 'saison_vol', 'est_weekend']
-    cat_cols_ordinal = ['distance', 'est_jumeau']
-
-    # Séparation des features et de la cible
-    X = df.drop(columns=['statut_vol'])
-    y = df['statut_vol']    # type: ignore
-
-    # Séparation des données en ensembles d'entraînement et de test
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)  # type: ignore
-
-    # Conservation des top 10 valeurs pour l'encodage
-    for col in cat_cols_onehot:
-        top_values_train = X_train[col].value_counts().nlargest(15).index.to_list() # type: ignore
-        X_train[col] = X_train[col].where(X_train[col].isin(top_values_train), other='autres')  # type: ignore
-        X_test[col] = X_test[col].where(X_test[col].isin(top_values_train), other='autres')  # type: ignore
-
-    # Encodage OneHot
-    ohe = OneHotEncoder(sparse_output=False, handle_unknown='ignore', drop='first')
-    oe = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
-    ct = ColumnTransformer(
-        transformers=[
-            ('ohe', ohe, cat_cols_onehot),
-            ('ordinal', oe, cat_cols_ordinal)  # type: ignore
-        ],
-        remainder='passthrough'
-    )
-    X_train_encoded: np.ndarray[Any, Any] = ct.fit_transform(X_train)    # type: ignore
-    X_test_encoded: np.ndarray[Any, Any] = ct.transform(X_test)  # type: ignore
-
-    # Label encoding pour les colonnes cibles
-    le = LabelEncoder()
-    y_train_encoded: np.ndarray[Any, Any] = le.fit_transform(y_train)  # type: ignore
-    y_test_encoded: np.ndarray[Any, Any] = le.transform(y_test)  # type: ignore
-
-    # Sauvegarde des transformateurs
-    dump(ct, 'ct_classification.joblib')  # type: ignore
-    dump(le, 'le_classification.joblib')  # type: ignore
-
-    # Retour des DataFrames encodés
-    return X_train_encoded, X_test_encoded, y_train_encoded, y_test_encoded, ct, le   # type: ignore
-
-def create_regression_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any], np.ndarray[Any, Any], ColumnTransformer]:
-    '''
-    Crée les caractéristiques pour la régression des retards.
-    Args:
-        df (pd.DataFrame): DataFrame contenant les données pour la régression.
-    Returns:
-        pd.DataFrame: DataFrame avec les caractéristiques pour la régression.
-    '''
-    # Encodage des colonnes catégorielles
-    cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'saison_vol', 'est_weekend']
-    cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos', 'arrivee_prevue_sin', 'arrivee_prevue_cos', 'tps_avant_decollage', 'tps_apres_aterrissage']
-
-    # Séparation des features et de la cible
-    X = df.drop(columns=['retard_depart', 'retard_arrivee'])
-    y = df[['retard_depart', 'retard_arrivee']]    # type: ignore
-
-    # Séparation des données en ensembles d'entraînement et de test
-    X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)  # type: ignore
-
-    # Conservation des top 10 valeurs pour l'encodage
-    for col in cat_cols_onehot:
-        top_values_train = X_train[col].value_counts().nlargest(15).index.to_list() # type: ignore
-        X_train[col] = X_train[col].where(X_train[col].isin(top_values_train), other='autres')  # type: ignore
-        X_test[col] = X_test[col].where(X_test[col].isin(top_values_train), other='autres')  # type: ignore
-
-    # Encodage OneHot
-    ohe = OneHotEncoder(sparse_output=False, handle_unknown='ignore', drop='first')
-    oe = OrdinalEncoder(handle_unknown='use_encoded_value', unknown_value=-1)
-    ct = ColumnTransformer(
-        transformers=[
-            ('ohe', ohe, cat_cols_onehot),
-            ('ordinal', oe, cat_cols_ordinal)  # type: ignore
-        ],
-        remainder='passthrough'
-    )
-    X_train_encoded: np.ndarray[Any, Any] = ct.fit_transform(X_train)    # type: ignore
-    X_test_encoded: np.ndarray[Any, Any] = ct.transform(X_test)  # type: ignore
-
-    # Sauvegarde des transformateurs
-    dump(ct, 'ct_regression.joblib')  # type: ignore
-
-    # Retour des DataFrames encodés
-    return X_train_encoded, X_test_encoded, y_train, y_test, ct   # type: ignore
+MODEL_LOG = 'model.log'
 
 def create_classification_model(
                         X_train: np.ndarray[Any, Any],
@@ -198,19 +23,32 @@ def create_classification_model(
         ct (ColumnTransformer): Transformateur de colonnes.
         le (LabelEncoder): Encodeur de labels.
     '''
-    model = RandomForestClassifier(
-        n_estimators=75,
-        class_weight='balanced_subsample',  # type: ignore
-        max_depth=15,
-        min_samples_leaf= 100,
-        random_state=42,
-        n_jobs=-1
-    )
+    try:
+        # Création du modèle de classification avec RandomForest
+        # Utilisation de class_weight='balanced_subsample' pour gérer le déséquilibre des classes
+        model = RandomForestClassifier(
+            n_estimators=75,
+            class_weight='balanced_subsample',  # type: ignore
+            max_depth=15,
+            min_samples_leaf= 100,
+            random_state=42
+        )
 
-    model.fit(X_train, y_train) # type: ignore
-    dump(model, 'rf_class.joblib')  # type: ignore
+        # Entraînement du modèle
+        model.fit(X_train, y_train) # type: ignore
 
-    return model
+        # Sauvegarde du modèle
+        output_file = f'{date.today().strftime("%Y-%m-%d")}_model_class.joblib'
+        output_file = join_os(dirname(__file__), output_file)
+        dump(model, output_file)  # type: ignore
+
+        # Log du travail réalisé
+        log(f'Modèle de classification créé et entraîné avec succès. Enregistré dans {output_file}.', MODEL_LOG)
+
+        return model
+    except Exception as e:
+        log(f'Erreur lors de la création du modèle de classification : {e}', MODEL_LOG)
+        raise e
 
 def create_regression_model(
                         X_train: np.ndarray[Any, Any],
@@ -222,16 +60,48 @@ def create_regression_model(
         y_train (np.ndarray): Cibles d'entraînement.
         ct (ColumnTransformer): Transformateur de colonnes.
     '''
-    model = MultiOutputRegressor(
-        HistGradientBoostingRegressor(
-            max_iter=100,
-            max_depth=10,
-            random_state=42
+    try:
+        # Création du modèle de régression avec HistGradientBoosting
+        # MultiOutputRegressor permet de gérer plusieurs cibles
+        model = MultiOutputRegressor(
+            HistGradientBoostingRegressor(
+                max_iter=120,
+                max_depth=15,
+                random_state=42
+            )
         )
-    )
 
-    model.fit(X_train, y_train) # type: ignore
-    dump(model, 'rf_regress.joblib')  # type: ignore
+        # Entraînement du modèle
+        model.fit(X_train, y_train) # type: ignore
 
-    return model
+        # Sauvegarde du modèle
+        output_file = f'{date.today().strftime("%Y-%m-%d")}_model_regress.joblib'
+        output_file = join_os(dirname(__file__), output_file)
+        dump(model, output_file)  # type: ignore
 
+        # Log du travail réalisé
+        log(f'Modèle de régression créé et entraîné avec succès. Enregistré dans {output_file}.', MODEL_LOG)
+
+        return model
+    except Exception as e:
+        log(f'Erreur lors de la création du modèle de régression : {e}', MODEL_LOG)
+        raise e
+
+def log_model_params(models: List[Any]) -> None:
+    for model in models:
+        # Si MultiOutputRegressor, on log ses estimators internes
+        if hasattr(model, "estimators_"):
+            for i, sub_model in enumerate(model.estimators_):
+                model_name = f"{type(sub_model).__name__} (output {i})"
+                params = sub_model.get_params()
+                message = f"{model_name} params: {params}"
+                log(message, MODEL_LOG)
+        else:
+            model_name = type(model).__name__
+            # Si le modèle est un wrapper, on essaye de trouver son base_estimator
+            if hasattr(model, "estimator"):
+                params = model.estimator.get_params()
+            else:
+                params = model.get_params()
+            message = f"{model_name} params: {params}"
+            log(message, MODEL_LOG)
