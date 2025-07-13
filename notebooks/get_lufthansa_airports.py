@@ -1,20 +1,5 @@
-"""
-Script pour récupérer la liste complète des codes d'aéroports connus par Lufthansa via leur API officielle.
-
-Fonctionnalités :
-- Authentification OAuth2 pour obtenir un token d'accès à l'API Lufthansa.
-- Récupération paginée de tous les aéroports disponibles via l'endpoint /v1/references/airports.
-- Sauvegarde de la liste des codes d'aéroports dans un fichier CSV.
-- Affichage du nombre d'aéroports récupérés à chaque page et du total final.
-
-Utilisation :
-1. Renseignez vos identifiants API_KEY et API_SECRET dans un fichier .env.
-2. Exécutez ce script pour générer le fichier lufthansa_airports.csv contenant tous les codes d'aéroports Lufthansa.
-
-Auteur : Bootcamp Airlines
-Date : 2025-07-02
-"""
-
+from datetime import datetime, timedelta
+import time
 import requests
 import os
 import pandas as pd
@@ -47,7 +32,7 @@ def get_all_airports(token, limit=100):
         token (str): Token d'accès OAuth2.
         limit (int): Nombre d'aéroports par page (max 100).
     Returns:
-        list: Liste de dictionnaires représentant les aéroports.
+        list: Liste représentant les aéroports.
     """
     url = "https://api.lufthansa.com/v1/references/airports"
     headers = {
@@ -57,6 +42,7 @@ def get_all_airports(token, limit=100):
     airports = []
     offset = 0
     while True:
+        time.sleep(2)  # Respecter le quota de 1000 requêtes par heure
         params = {"limit": limit, "offset": offset}
         response = requests.get(url, headers=headers, params=params)
         response.raise_for_status()
@@ -85,13 +71,61 @@ def save_airport_codes(airports, filename="lufthansa_airports.csv"):
     df.to_csv(filename, index=False)
     print(f"{len(codes)} codes d'aéroports enregistrés dans {filename}")
 
+
+def airport_is_supported(airport_code, token, date):
+    url = f"https://api.lufthansa.com/v1/operations/flightstatus/departures/{airport_code}/{date}"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json"
+    }
+
+    response = requests.get(url, headers=headers)
+    
+    print(response.text)
+
+    if response.status_code == 404 or response.status_code == 400:
+        return False
+    response.raise_for_status()
+    return True
+
+def filter_supported_airports(token, airport_codes, date):
+    supported = []
+    for i, code in enumerate(airport_codes):
+        print(f"[{i+1}/{len(airport_codes)}] Test de {code}...", end=' ')
+        try:
+            if airport_is_supported(code, token, date):
+                print("✅ supporté")
+                supported.append(code)
+            else:
+                print("❌ non supporté")
+        except Exception as e:
+            print(f"⚠️ Erreur pour {code} :", e)
+        time.sleep(3.6)  # respecter quota 1000/h
+    return supported
+
+def save_airport_codes(codes, filename="valid_lufthansa_airports.csv"):
+    df = pd.DataFrame({"AirportCode": codes})
+    df.to_csv(filename, index=False)
+    print(f"{len(codes)} aéroports valides sauvegardés dans {filename}")
+
+
 def main():
     """
     Point d'entrée du script : authentification, récupération et sauvegarde des aéroports.
     """
     token = get_access_token()
-    airports = get_all_airports(token)
-    save_airport_codes(airports)
+    # airports = get_all_airports(token)
+    # save_airport_codes(airports)
+    
+    df = pd.read_csv("lufthansa_airports.csv")
+    airport_codes = df["AirportCode"].dropna().unique().tolist()
+
+    # Date utilisée pour le test (peu importe laquelle, tant qu’elle est valide)
+    date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    valid_codes = filter_supported_airports(token, airport_codes, date_str)
+    save_airport_codes(valid_codes)
+
 
 if __name__ == "__main__":
     main()
