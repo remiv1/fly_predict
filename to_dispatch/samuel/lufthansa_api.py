@@ -4,6 +4,7 @@ import pandas as pd
 import random
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+import time
 
 load_dotenv()
 
@@ -38,24 +39,32 @@ def extract_delayed_flights(data):
     delayed = []
     flights = data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
 
+    print(f"Nombre de vols récupérés : {len(flights)}")
     for flight in flights:
         dep = flight.get("Departure", {})
-        sch = dep.get("ScheduledTimeLocal", {}).get("DateTime")
-        est = dep.get("EstimatedTimeLocal", {}).get("DateTime")
-
-        if sch and est and est > sch:
+        sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
+        est_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
+        
+        arr = flight.get("Arrival", {})
+        sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
+        est_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
+                
+        if sch_arr and est_arr and sch_arr < est_arr:
+            print(f"Numéro du vol retardé : {flight.get('OperatingCarrier', {}).get('FlightNumber')}")
             delayed.append({
-                "FlightNumber": flight.get("FlightIdentification", {}).get("FlightNumber"),
+                "FlightNumber": flight.get("OperatingCarrier", {}).get("FlightNumber"),
                 "DepartureAirport": dep.get("AirportCode"),
-                "Scheduled": sch,
-                "Estimated": est,
-                "DelayMinutes": (datetime.fromisoformat(est) - datetime.fromisoformat(sch)).seconds // 60
+                "ArrivalAirport": arr.get("AirportCode"),
+                "ScheduledDeparture": sch_dep,
+                "EstimatedDeparture": est_dep,
+                "ScheduledArrival": sch_arr,
+                "EstimatedArrival": est_arr,
+                "DelayMinutes": (datetime.fromisoformat(est_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
             })
     return delayed
 
-def save_to_csv(flights, airport, date_str):
+def save_to_csv(flights, filename):
     df = pd.DataFrame(flights)
-    filename = f"delayed_flights_LH_{airport}_{date_str}.csv"
     df.to_csv(filename, index=False)
     print(f"{len(flights)} vols retardés enregistrés dans {filename}")
 
@@ -63,19 +72,38 @@ def main():
     try:
         token = get_access_token()
         # Charger la liste des aéroports connus
-        airports_df = pd.read_csv("lufthansa_airports.csv")
+        airports_df = pd.read_csv("valid_lufthansa_airports_partial.csv")
         airport_codes = airports_df["AirportCode"].dropna().unique().tolist()
-        # Sélectionner 10 aéroports aléatoires
-        selected_airports = random.sample(airport_codes, 10)
+        # Sélectionner 50 aéroports aléatoires
+        # selected_airports = random.sample(airport_codes, 50)
         date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%dT%H:00")
-        for airport in selected_airports:
+        all_delayed_flights = []
+        # try:
+        #     print(f"Recherche des vols en retard pour CDG...")
+        #     data = get_flights_departing("CDG", date_str, token)
+        #     print(data.json())
+        #     print(f"Vols récupérés pour CDG le {date_str}")
+        #     delayed_flights = extract_delayed_flights(data)
+        #     for flight in delayed_flights:
+        #         flight["Airport"] = "FRA"
+        #     all_delayed_flights.extend(delayed_flights)
+        # except Exception as e:
+        #     print(f"Erreur lors de la récupération des vols pour CDG : {e}")
+        #     return
+        
+        for airport in airport_codes:
             print(f"Recherche des vols en retard pour {airport}...")
             try:
                 data = get_flights_departing(airport, date_str, token)
                 delayed_flights = extract_delayed_flights(data)
-                save_to_csv(delayed_flights, airport, date_str)
+                for flight in delayed_flights:
+                    flight["Airport"] = airport
+                all_delayed_flights.extend(delayed_flights)
             except Exception as e:
                 print(f"Erreur pour {airport} :", e)
+            time.sleep(0.25)  # Pause de 250 ms pour respecter la limite de 5 requêtes/sec
+        # Sauvegarde dans un seul fichier CSV
+        save_to_csv(all_delayed_flights, f"delayed_flights_LH_{date_str.replace(":", "-")}.csv")
     except Exception as e:
         print("Erreur générale :", e)
 
