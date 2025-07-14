@@ -8,7 +8,10 @@ from src.features import build_features as b_f
 from src.models import train_model as t_m
 from datetime import datetime
 from typing import List
+from logs import log
 
+FEATURES_LOG = 'features.log'
+MODELS_LOG = 'models.log'
 file_name = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
 
 def is_recent(max_days: int = 7) -> List[bool]:
@@ -28,7 +31,7 @@ def is_recent(max_days: int = 7) -> List[bool]:
 
     # Création d'une liste de retour
     is_recent: List[bool] = []
-    print(f"Vérification des fichiers dans {features.__file__} pour les suffixes {files_features_suffixes}")
+    log(f"Vérification des fichiers dans {features.__file__} pour les suffixes {files_features_suffixes}", FEATURES_LOG)
 
     # Parcours des fichiers
     for filename in listdir(Path(features.__file__).parent):
@@ -46,7 +49,7 @@ def is_recent(max_days: int = 7) -> List[bool]:
                     is_recent.append(False)
                     continue  # Nom mal formé ou date non extractible
 
-    print(f"Vérification des fichiers dans {models.__file__} pour les suffixes {files_models_suffixes}")
+    log(f"Vérification des fichiers dans {models.__file__} pour les suffixes {files_models_suffixes}", MODELS_LOG)
     # Vérification des modèles
     for filename in listdir(Path(models.__file__).parent):
         for suffix in files_models_suffixes:

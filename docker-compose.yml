@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  app:
+  app-container:
     build:
       context: ./app
       dockerfile: Dockerfile.site
@@ -23,7 +23,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
 
-  api:
+  api-container:
     build:
       context: ./src
       dockerfile: Dockerfile.api
