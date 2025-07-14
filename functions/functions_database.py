@@ -1,7 +1,7 @@
 import pandas as pd
 from logs import log
-from app import db_session
-from app.models import Airport, Flight, Departure, Arrival
+from interface import db_session
+from interface.models import Airport, Flight, Departure, Arrival
 from functions.functions_treatement import topgun_logger
 from typing import Iterator, TypeVar, List
 

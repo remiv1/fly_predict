@@ -1,17 +1,8 @@
-version: '3.8'
-
 services:
-  app-container:
-    build:
-      context: ./app
-      dockerfile: Dockerfile.site
-    ports:
-      - "5000:80"
-    volumes:
-      - ./app/src:/app/src
 
   bdd-container:
-    image: mysql:8.0
+    image: mariadb:latest
+    container_name: bdd-container
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -22,22 +13,40 @@ services:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb", "-u", "root", "-p${DB_ROOT_PASSWORD}", "-e", "SELECT 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
 
   api-container:
+    container_name: api-container
     build:
-      context: ./src
-      dockerfile: Dockerfile.api
+      context: .
+      dockerfile: src/Dockerfile.api
     volumes:
-      - ./api/src:../src
-      - ./api/logs:../logs
-      - ./api/data:../data
+      - ./src:/app/src
+      - ./logs:/app/logs
+      - ./data:/app/data
+    depends_on:
+      bdd-container:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  app-container:
+    container_name: app-container
+    build:
+      context: .
+      dockerfile: interface/Dockerfile.site
+    ports:
+      - "5000:5000"
+    depends_on:
+      bdd-container:
+        condition: service_healthy
+    volumes:
+      - ./.env:/.env
 
 volumes:
   db_data:
-    driver: local
-  api_data:
-    driver: local
-  api_logs:
-    driver: local
-  api_src:
     driver: local

@@ -70,9 +70,9 @@ Mai25_bootcamp_de_airlines
 ## Technologies utilisées
 
 * Langage :             Python
-* Bases de données :    MySQL (MariaDB sur linux ARM64)
+* Bases de données :    MariaDB
 * API :                 Flask en front, Lufthansa API, FastAPI en back
-* ML :                  TODO
+* ML :                  RandomForestClassifier, HistGradientBoostingRegressor
 * Déploiement :         Docker, Github Actions
 * Version Java :        17 ou inférieure
 

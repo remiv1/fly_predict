@@ -1,10 +1,38 @@
-from flask import render_template, request, redirect, url_for, session
-from app import app
-from app.models import User
-from app.__init__ import db_session
+from flask import Flask, render_template, request, redirect, url_for, session
+from app_config import Configuration
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.engine.url import URL
+from models import Base, User
 import hashlib
 import os
 from datetime import datetime
+
+
+
+conf: Configuration = Configuration()
+
+db_url = URL.create(
+    drivername="mysql+mysqlconnector",
+    username=conf.db_user,
+    password=conf.db_password,
+    host=conf.db_host,
+    port=conf.db_port,
+    database=conf.db_name,
+    query={"charset": "utf8mb4"}
+)
+
+# Créer l'engin SQLAlchemy
+engine = create_engine(db_url, echo=False)
+
+# Créer les tables de la base de données
+Base.metadata.create_all(engine)
+
+# Créer une session de base de données
+Session = sessionmaker(bind=engine)
+db_session = Session()
+
+app = Flask(__name__)
 
 app.secret_key = os.urandom(24)
 
@@ -236,3 +264,7 @@ def reset_account(username: str):
     # Dans le cas contraire, on redirige vers la page de connexion avec un message d'erreur
     else:
         return redirect(url_for('login', message='Utilisateur non trouvé ou habilitation insuffisante.'))
+
+if __name__ == "__main__":
+    app.run(host='0.0.0.0', port=5000, debug=True)
+

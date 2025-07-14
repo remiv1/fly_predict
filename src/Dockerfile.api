@@ -2,12 +2,12 @@ FROM node:14
 
 WORKDIR /usr/src/app
 
-COPY package*.json ./
-
-RUN npm install
-
-COPY . .
+COPY src /src
+COPY routes /routes
+COPY logs/__init__.py /logs/__init__.py
+COPY functions /functions
+COPY .env /.env
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+# CMD ["python", "./src/"]
