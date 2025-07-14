@@ -1,0 +1,52 @@
+services:
+
+  bdd-container:
+    image: mariadb:latest
+    container_name: bdd-container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb", "-u", "root", "-p${DB_ROOT_PASSWORD}", "-e", "SELECT 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  api-container:
+    container_name: api-container
+    build:
+      context: .
+      dockerfile: src/Dockerfile.api
+    volumes:
+      - ./src:/app/src
+      - ./logs:/app/logs
+      - ./data:/app/data
+    depends_on:
+      bdd-container:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  app-container:
+    container_name: app-container
+    build:
+      context: .
+      dockerfile: interface/Dockerfile.site
+    ports:
+      - "5000:5000"
+    depends_on:
+      bdd-container:
+        condition: service_healthy
+    volumes:
+      - ./.env:/.env
+
+volumes:
+  db_data:
+    driver: local

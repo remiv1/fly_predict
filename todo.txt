@@ -3,7 +3,7 @@
 - [ ] Implémentation de l'API
 - [ ] Conteneurisation de l'application
 - [ ] Automatisations
-- [ ] Cronjob
+- [ ] Cronjob (dans le docker-file)
 [Optionnel]
 - [ ] CI/CD
 - [ ] Tests Unitaires (validation des fonctionnalités dans la durée)
