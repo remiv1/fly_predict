@@ -13,6 +13,7 @@ debugpy==1.8.14
 decorator==5.2.1
 dotenv==0.9.9
 executing==2.2.0
+fastapi==0.116.1
 fastparquet==2024.11.0
 Flask==3.1.1
 flatbuffers==25.2.10
@@ -71,6 +72,7 @@ tzdata==2025.2
 url-normalize==2.2.1
 urllib3==2.4.0
 urllib3-future==2.12.922
+uvicorn==0.35.0
 wassima==1.2.2
 wcwidth==0.2.13
 Werkzeug==3.1.3
