@@ -43,23 +43,32 @@ def extract_delayed_flights(data):
     for flight in flights:
         dep = flight.get("Departure", {})
         sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
-        est_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
+        act_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
         
         arr = flight.get("Arrival", {})
         sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
-        est_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
+        act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
+        
+        flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime")
+        flight_date = datetime.strptime(flight_date, "%Y-%m-%dT%H:%M")
+        day = flight_date.strftime("%A")
                 
-        if sch_arr and est_arr and sch_arr < est_arr:
-            print(f"Numéro du vol retardé : {flight.get('OperatingCarrier', {}).get('FlightNumber')}")
+        if sch_arr and act_arr and sch_arr < act_arr:
             delayed.append({
-                "FlightNumber": flight.get("OperatingCarrier", {}).get("FlightNumber"),
-                "DepartureAirport": dep.get("AirportCode"),
-                "ArrivalAirport": arr.get("AirportCode"),
-                "ScheduledDeparture": sch_dep,
-                "EstimatedDeparture": est_dep,
-                "ScheduledArrival": sch_arr,
-                "EstimatedArrival": est_arr,
-                "DelayMinutes": (datetime.fromisoformat(est_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
+                "date": flight_date,
+                "jour_semaine": day,
+                "o": dep.get("AirportCode"),
+                "d": arr.get("AirportCode"),
+                "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                # "arrivee_prevue": sch_arr.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                # "depart": act_dep.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                # "arrivee": act_arr.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
+                "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
+                "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
             })
     return delayed
 
@@ -74,22 +83,8 @@ def main():
         # Charger la liste des aéroports connus
         airports_df = pd.read_csv("valid_lufthansa_airports_partial.csv")
         airport_codes = airports_df["AirportCode"].dropna().unique().tolist()
-        # Sélectionner 50 aéroports aléatoires
-        # selected_airports = random.sample(airport_codes, 50)
         date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%dT%H:00")
         all_delayed_flights = []
-        # try:
-        #     print(f"Recherche des vols en retard pour CDG...")
-        #     data = get_flights_departing("CDG", date_str, token)
-        #     print(data.json())
-        #     print(f"Vols récupérés pour CDG le {date_str}")
-        #     delayed_flights = extract_delayed_flights(data)
-        #     for flight in delayed_flights:
-        #         flight["Airport"] = "FRA"
-        #     all_delayed_flights.extend(delayed_flights)
-        # except Exception as e:
-        #     print(f"Erreur lors de la récupération des vols pour CDG : {e}")
-        #     return
         
         for airport in airport_codes:
             print(f"Recherche des vols en retard pour {airport}...")

@@ -71,13 +71,13 @@ def main():
         print(f"[{i}/{len(to_test)}] Test de {code}...", end=" ")
         try:
             if airport_is_supported(code, date_str, token):
-                print("✅ supporté")
+                print("Supporté")
                 save_code(VALID_FILE, code)
             else:
-                print("❌ non supporté")
+                print("Non supporté")
                 save_code(INVALID_FILE, code)
         except Exception as e:
-            print(f"⚠️ Erreur : {e}")
+            print(f"Erreur : {e}")
         time.sleep(3.6)  # respecter 1000 requêtes/h
         
 def load_existing_codes(filename):
