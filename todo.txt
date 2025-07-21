@@ -1,6 +1,6 @@
 [Dernier pt passage] Etapes principales du projet
 - [X] Création du modèle de données et entrainement
-- [ ] Implémentation de l'API
+- [X] Implémentation de l'API
 - [ ] Conteneurisation de l'application
 - [ ] Automatisations
 - [ ] Cronjob (dans le docker-file)
