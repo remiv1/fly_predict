@@ -1,13 +1,27 @@
-FROM node:14
+FROM openjdk:11
+
+# Installation de Python et pip
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3 python3-pip && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Copie des fichiers de dépendances
+COPY requirements-api.txt app/requirements.txt
+
+# Installation des dépendances Python
+RUN pip3 install --no-cache-dir -r app/requirements.txt
 
 WORKDIR /usr/src/app
 
-COPY src /src
-COPY routes /routes
-COPY logs/__init__.py /logs/__init__.py
-COPY functions /functions
-COPY .env /.env
+COPY src app/src
+COPY logs/__init__.py app/logs/__init__.py
+COPY functions app/functions
+COPY .env app/.env
 
-EXPOSE 3000
+# Copie du script de démarrage
+COPY ./src/api_entrypoint.sh /usr/src/app/entrypoint.sh
+RUN chmod +x /usr/src/app/entrypoint.sh
 
-# CMD ["python", "./src/"]
+#Lancement de l'application
+CMD ["/usr/src/app/entrypoint.sh"]
