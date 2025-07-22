@@ -7,7 +7,7 @@ from functions import functions_time_weather as f_tw
 from logs import log
 
 DATA_LOG = 'data.log'
-
+CONFIG_LOG = 'config.log'
 
 def get_lufthansa_access_token() -> str:
     '''
@@ -30,12 +30,15 @@ def get_lufthansa_access_token() -> str:
     # Récupération des variables d'environnement
     API_KEY = os.getenv('API_KEY')
     if not API_KEY:
+        log("Aucune clé API trouvée dans les variables d'environnement.", CONFIG_LOG)
         raise ValueError('Il n\'y a pas de variable d\'environnement API_KEY définie.')
     API_SECRET = os.getenv('API_SECRET')
     if not API_SECRET:
+        log("Aucun secret API trouvé dans les variables d'environnement.", CONFIG_LOG)
         raise ValueError('Il n\'y a pas de variable d\'environnement API_SECRET définie.')
     API_URL = os.getenv('API_URL')
     if not API_URL:
+        log("Aucune URL API trouvée dans les variables d'environnement.", CONFIG_LOG)
         raise ValueError('Il n\'y a pas de variable d\'environnement API_URL définie.')
 
     # Création de l'URL pour obtenir le token
@@ -58,8 +61,10 @@ def get_lufthansa_access_token() -> str:
 
     # Vérification de la réponse
     if response.status_code == 200:
+        log("Token d'accès récupéré avec succès.", CONFIG_LOG)
         return response.json().get('access_token')
     else:
+        log(f'Erreur lors de la récupération du token : {response.status_code}, {response.text}', CONFIG_LOG)
         raise requests.exceptions.HTTPError(
             f'Erreur lors de la récupération du token : {response.status_code}, {response.text}'
         )
@@ -78,12 +83,14 @@ def get_airports(iatas: list[str]) -> tuple[list[Any], list[str]]:
         - data_empty : Liste des codes IATA pour lesquels aucune donnée n'a été trouvée.
     '''
     # Récupération du token d'accès
+    log("Récupération du token d'accès pour l'API Lufthansa", CONFIG_LOG)
     token: str = get_lufthansa_access_token()
 
     # Charger les variables d'environnement depuis le fichier .env
     load_dotenv()
     API_URL = os.getenv('API_URL')
     if not API_URL:
+        log("Aucune URL API trouvée dans les variables d'environnement.", DATA_LOG)
         raise ValueError('Il n\'y a pas de variable d\'environnement API_URL définie.')
 
     # Création des listes pour stocker les données de retour

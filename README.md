@@ -78,6 +78,26 @@ Mai25_bootcamp_de_airlines
 
 ## Installation et utilisation
 
+### Points d'attention
+
+* Assurez-vous d'avoir Docker et Docker Compose installés sur votre machine.
+* Vérifiez que vous avez les droits d'accès pour cloner le dépôt et exécuter les commandes Docker.
+* Pour la base de données, assurez-vous que les variables d'environnement sont correctement définies dans le fichier `.env`.
+* Pour l'API Lufthansa, vous devez obtenir une clé API et un secret depuis le portail développeur de Lufthansa.
+* Assurez-vous que la version de Java installée est 17 ou inférieure pour éviter les problèmes de compatibilité.
+* Compte-tenu de la taille des données, sur un environnement windows et Docker-desktop, il est recommandé d'augmenter la mémoire allouée à Docker à 24Go pour éviter les problèmes de mémoire lors du traitement des données.
+
+### Création d'un .wslconfig dans le dossier utilisateur
+
+Créer un fichier `.wslconfig` dans le dossier utilisateur (C:\Users\<VotreNomUtilisateur>) avec le contenu suivant :
+
+```ini
+[wsl2]
+memory=24GB
+processors=12
+swap=4GB
+```
+
 ### Cloner le dépôt
 
 ```bash
@@ -86,12 +106,6 @@ git clone https://github.com/DataScientest-Studio/mai25_bootcamp_de_airlines.git
 cd DST-Airlines
 ```
 
-### Installer les dépendances
-
-```bash
-pip install -r requirements.txt
-
-```
 
 ### Configurer la base de données
 

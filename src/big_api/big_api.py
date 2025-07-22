@@ -7,7 +7,6 @@ app = FastAPI(
     version="0.1"
 )
 
-
 def write_notification(email: str, message=""): #Exemple de fonction de fond
     with open("log.txt", mode="w") as email_file:
         content = f"notification for {email}: {message}"

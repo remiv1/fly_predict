@@ -10,7 +10,7 @@ from datetime import date
 
 DATA_FILE = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
 COL_HEURES = ['depart', 'arrivee', 'depart_prevu', 'arrivee_prevue', 'heure_decollage', 'heure_aterrissage']
-MODEL_LOG = 'model.log'
+MODEL_LOG = 'models.log'
 
 def create_classification_model(
                         X_train: np.ndarray[Any, Any],
