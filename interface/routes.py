@@ -2,8 +2,12 @@ from flask import Blueprint, render_template, request, redirect, url_for, sessio
 from models import User
 import hashlib
 from datetime import datetime
+from logs import log
 
 bp: Blueprint = Blueprint('routes', __name__)
+LOGIN = 'routes.login'
+ACCUEIL = 'routes.accueil'
+USE_LOG = 'use.log'
 
 # route principale d'accueil
 @bp.route('/')
@@ -50,18 +54,21 @@ def login(message: str = ''):
             session['prenom'] = user.Prenom
             session['nom'] = user.Nom
             session['mail'] = user.mail
+            session['idsession'] = f'{user.id}-{datetime.now().strftime("%Y%m%d%H%M%S")}'
             user.falseTest = 0
             g.db_session.commit()
-            return redirect(url_for('routes.accueil', nom=user.Nom, prenom=user.Prenom))
+            log(f'Ustilisateur {user.id} connecté avec succès. Session ID: {session["idsession"]}', USE_LOG)
+            return redirect(url_for(ACCUEIL, nom=user.Nom, prenom=user.Prenom))
 
         # Absence d'utilisateur dans la base de données
         elif not user:
             # L'utilisateur n'existe pas
+            log(f'Utilisateur {username} non trouvé.', USE_LOG)
             mes = f'L\'utilisateur {username} n\'existe pas. Créez un compte.'
 
         # L'utilisateur existe mais le mot de passe est incorrect
         else:
-
+            log(f'Mot de passe incorrect pour l\'utilisateur {user.id}.', USE_LOG)
             # aucune tentative de connexion échouée précédemment
             if user.falseTest == '' or user.falseTest == 0:  # type: ignore
                 user.falseTest = 1
@@ -75,6 +82,7 @@ def login(message: str = ''):
                 user.falseTest = 3
                 g.db_session.commit()
                 mes = f'Votre compte {username} est bloqué. Contactez l\'administrateur.'
+                log(f'Compte {user.id} bloqué après 3 tentatives échouées.', USE_LOG)
 
             # l'utilisateur a fait une seule tentative de connexion échouée, ajout d'une seconde tentative
             else:
@@ -84,11 +92,11 @@ def login(message: str = ''):
                 mes = f'Identifiant ou mot de passe incorrect. Il vous reste {reste} essais.'
 
         # Redirection vers la page de connexion avec un message d'erreur
-        return redirect(url_for('routes.login', message=mes))
+        return redirect(url_for(LOGIN, message=mes))
 
     # Un utilisateur est déjà connecté
     elif session.get('identifiant'):
-        return redirect(url_for('routes.accueil', prenom=session['prenom'], nom=session['nom']))
+        return redirect(url_for(ACCUEIL, prenom=session['prenom'], nom=session['nom']))
 
     # Sinon, on affiche la page de connexion
     else:
@@ -102,7 +110,9 @@ def logout():
     Cette route est accessible à tous les utilisateurs, même ceux qui ne sont pas connectés.
     '''
     session.clear()
-    return redirect(url_for('routes.login'))
+    log(f'Utilisateur {session.get("identifiant", "inconnu")} déconnecté.', USE_LOG)
+    # Redirection vers la page de connexion avec un message de succès
+    return redirect(url_for(LOGIN, message='Vous avez été déconnecté avec succès.'))
 
 # routes pour la création, la mise à jour et la suppression de compte
 @bp.route('/account/', methods=['POST', 'GET'])
@@ -142,7 +152,9 @@ def create_account():
             Locked=False)  # type: ignore
         g.db_session.add(user)
         g.db_session.commit()
-        return redirect(url_for('routes.login', message='Compte créé avec succès. Veuillez vous connecter.'))
+        log(f'Compte créé pour l\'utilisateur {identifiant}.', USE_LOG)
+        # Redirection vers la page de connexion avec un message de succès
+        return redirect(url_for(LOGIN, message='Compte créé avec succès. Veuillez vous connecter.'))
 
 
 @bp.route('/account/<username>', methods=['POST', 'GET'])
@@ -169,10 +181,10 @@ def update_account(username: str = ''):
             if new_password:
                 user.shaMdp = hashlib.sha256(new_password.encode()).hexdigest()
             g.db_session.commit()
-            return redirect(url_for('routes.accueil'))
+            return redirect(url_for(ACCUEIL))
         # Si l'utilisateur n'existe pas, on redirige vers la page de connexion avec un message d'erreur
         else:
-            return redirect(url_for('routes.login', message='Utilisateur non trouvé.'))
+            return redirect(url_for(LOGIN, message='Utilisateur inconnu.'))
     # Gestion de l'affichage des informations de l'utilisateur avec possibilité de les modifier
     elif request.method == 'GET':
         # Afficher les informations de l'utilisateur
@@ -182,10 +194,10 @@ def update_account(username: str = ''):
             return render_template('account.html', user=user)
         # Si l'utilisateur n'existe pas, on redirige vers la page de connexion avec un message d'erreur
         else:
-            return redirect(url_for('routes.login', message='Utilisateur non trouvé.'))
+            return redirect(url_for(LOGIN, message='Utilisateur non trouvé.'))
     # En cas d'utilisation d'une méthode non autorisée
     else:
-        return redirect(url_for('routes.login', message='Méthode non autorisée.'))
+        return redirect(url_for(LOGIN, message='Méthode non autorisée.'))
 
 
 @bp.route('/account/delete/<username>', methods=['POST', 'DELETE'])
@@ -201,13 +213,14 @@ def delete_account(username: str):
         if user:
             g.db_session.delete(user)
             g.db_session.commit()
-            return redirect(url_for('routes.login', message='Compte supprimé avec succès.'))
+            log(f'Compte utilisateur {user.id} supprimé.', USE_LOG)
+            return redirect(url_for(LOGIN, message='Compte supprimé avec succès.'))
         # Si l'utilisateur n'existe pas, on redirige vers la page de connexion avec un message d'erreur
         else:
-            return redirect(url_for('routes.login', message='Utilisateur non trouvé.'))
+            return redirect(url_for(LOGIN, message='Utilisateur non trouvé.'))
     # En cas d'utilisation d'une méthode non autorisée
     else:
-        return redirect(url_for('routes.login', message='Méthode non autorisée.'))
+        return redirect(url_for(LOGIN, message='Méthode non autorisée.'))
 
 # Route pour réinitialiser le compte utilisateur, methode non déployée
 @bp.route('/account/reset/<username>', methods=['POST'])
@@ -225,4 +238,4 @@ def reset_account(username: str):
         return redirect(url_for('routes.login', message='Compte réinitialisé avec succès.'))
     # Dans le cas contraire, on redirige vers la page de connexion avec un message d'erreur
     else:
-        return redirect(url_for('routes.login', message='Utilisateur non trouvé ou habilitation insuffisante.'))
+        return redirect(url_for(LOGIN, message='Utilisateur non trouvé ou habilitation insuffisante.'))

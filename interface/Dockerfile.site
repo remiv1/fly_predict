@@ -7,6 +7,7 @@ COPY ./interface/templates /app/templates
 COPY ./interface/static /app/static
 COPY .env /app/.env
 COPY requirements-app.txt /app/requirements.txt
+COPY ./logs /app/logs
 
 RUN pip install -r requirements.txt
 
