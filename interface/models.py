@@ -1,13 +1,59 @@
-from sqlalchemy import Column, Integer, String, Date, Boolean
+from sqlalchemy import Column, Integer, String, Date, Boolean, Float
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 from typing import Dict, Any, List
 from datetime import datetime
+from app import Session
+from logs import log
+from routes_models import haversine
+import numpy as np
 
 DB_LOG = 'database.log'
+USE_LOG = 'use.log'
 
 Base = declarative_base()
 
+class Airport(Base):
+    '''
+    Classe de modèle pour les aéroports
+    Cette classe représente un aéroport dans la base de données.
+    Attributs :
+        - iata (str): Code IATA de l'aéroport (clé primaire)
+        - nom (str): Nom de l'aéroport
+        - latitude (float): Latitude de l'aéroport
+        - longitude (float): Longitude de l'aéroport
+        - altitude (int): Altitude de l'aéroport en pieds
+        - ville (str): Ville où se situe l'aéroport
+        - pays (str): Pays où se situe l'aéroport
+        - utc (int): Décalage horaire UTC de l'aéroport
+        - tz (str): Fuseau horaire de l'aéroport
+    '''
+    __tablename__ = 'aeroports'
+    iata = Column(String(3), primary_key=True)
+    nom = Column(String(255), nullable=False)
+    latitude = Column(Float(), nullable=False)
+    longitude = Column(Float(), nullable=False)
+    altitude = Column(Float(), nullable=False)
+    ville = Column(String(100), nullable=False)
+    pays = Column(String(100), nullable=False)
+
+    def __init__(
+            self, iata: str, nom: str,
+            latitude: float, longitude: float, altitude: int,
+            ville: str, pays: str):
+        self.iata = iata
+        self.nom = nom
+        self.latitude = latitude
+        self.longitude = longitude
+        self.altitude = altitude
+        self.ville = ville
+        self.pays = pays
+
+    def __repr__(self):
+        return (f"<Airport(iata='{self.iata}', nom='{self.nom}', "
+                f"latitude={self.latitude}, longitude={self.longitude}, "
+                f"altitude={self.altitude}, ville='{self.ville}', "
+                f"pays='{self.pays}')>")
 
 class Vol:
     """    Classe représentant un vol.
@@ -21,8 +67,9 @@ class Vol:
         - date (str): Date du vol au format ISO 8601.
         - aircraft (str | None): Code de l'avion, peut être None si non fourni.
     """
-    def __init__(self, compagnie: str, numero: str, depart: str, arrivee: str,
-                 heure_depart: str, heure_arrivee: str, date: str | None, aircraft: str | None = None):
+    def __init__(self, compagnie: str='', numero: str='', depart: str='', arrivee: str='',
+                 heure_depart: str='', heure_arrivee: str='', date_vol: str | None = None, aircraft: str | None = None
+                ) -> None:
         """
         Initialise un vol.
         """
@@ -32,22 +79,95 @@ class Vol:
         self.arrivee = arrivee
         self.heure_depart = heure_depart
         self.heure_arrivee = heure_arrivee
-        self.date = date
+        self.date_vol = date_vol
         self.aircraft = aircraft
+        depart_h = int(heure_depart.split("T")[1].split(":")[0]) if heure_depart else None
+        if not depart_h:
+            self.depart_prevu_periode = None
+        elif 6 <= depart_h < 12:
+            self.depart_prevu_periode = "matin"
+        elif 12 <= depart_h < 18:
+            self.depart_prevu_periode = "apres-midi"
+        elif 18 <= depart_h < 22:
+            self.depart_prevu_periode = "soir"
+        elif depart_h >= 22 or depart_h < 6:
+            self.depart_prevu_periode = "nuit"
+        if date_vol is None:
+            mois_vol = datetime.now().month
+            jour_vol = datetime.now().weekday()
+        else:
+            mois_vol = datetime.strptime(date_vol, "%Y-%m-%d").date().month
+            jour_vol = datetime.strptime(date_vol, "%Y-%m-%d").date().weekday()
+        if mois_vol in [12, 1, 2]:
+            self.saison_vol = "hiver"
+        elif mois_vol in [3, 4, 5]:
+            self.saison_vol = "printemps"
+        elif mois_vol in [6, 7, 8]:
+            self.saison_vol = "ete"
+        else:
+            self.saison_vol = "automne"
+        heure_depart_h, heure_depart_m = map(int, self.heure_depart.split("T")[1].split(":")[:2])
+        heure_arrivee_h, heure_arrivee_m = map(int, self.heure_arrivee.split("T")[1].split(":")[:2])
+        self.depart_prevu_sin: float = np.sin(2 * np.pi * (heure_depart_h * 60 + heure_depart_m)/1440)
+        self.depart_prevu_cos: float = np.cos(2 * np.pi * (heure_depart_h * 60 + heure_depart_m)/1440)
+        self.arrivee_prevue_sin: float = np.sin(2 * np.pi * (heure_arrivee_h * 60 + heure_arrivee_m)/1440)
+        self.arrivee_prevue_cos: float = np.cos(2 * np.pi * (heure_arrivee_h * 60 + heure_arrivee_m)/1440)
+        self.est_weekend = jour_vol >= 5
+
+    def enrichir_geo(self) -> None:
+        """
+        Méthode pour enrichir les données géographiques du vol.
+        Cette méthode peut être étendue pour inclure des informations géographiques supplémentaires.
+        """
+        session = Session()
+        try:
+            # Récupération des informations géographiques de départ
+            depart_info = session.query(Airport).filter_by(iata=self.depart).first()
+            if depart_info:
+                self.latitude_depart = depart_info.latitude
+                self.longitude_depart = depart_info.longitude
+                self.pays_d = depart_info.pays
+        except Exception as e:
+            log(f"Erreur lors de la récupération des informations géographiques de départ : {e}", USE_LOG)
+
+        try:
+            # Récupération des informations géographiques d'arrivée
+            arrivee_info = session.query(Airport).filter_by(iata=self.arrivee).first()
+            if arrivee_info:
+                self.latitude_arrivee = arrivee_info.latitude
+                self.longitude_arrivee = arrivee_info.longitude
+                self.pays_o = arrivee_info.pays
+        except Exception as e:
+            log(f"Erreur lors de la récupération des informations géographiques d'arrivée : {e}", USE_LOG)
+        finally:
+            session.close()
+
+        # Calcul de la distance entre les deux aéroports
+        if None not in (self.latitude_depart, self.longitude_depart, self.latitude_arrivee, self.longitude_arrivee):
+            self.distance = haversine(
+                self.latitude_depart, self.longitude_depart,    # type: ignore
+                self.latitude_arrivee, self.longitude_arrivee   # type: ignore
+            )
+        else:
+            self.distance = None
 
     def to_dict(self) -> Dict[str, Any]:
         """
         Convertit un vol en dictionnaire.
         """
         return {
-            "compagnie": self.compagnie,
-            "numero": self.numero,
-            "depart": self.depart,
-            "arrivee": self.arrivee,
-            "heure_depart": self.heure_depart,
-            "heure_arrivee": self.heure_arrivee,
-            "date": self.date,
-            "aircraft": self.aircraft
+            "depart_prevu_periode": self.depart_prevu_periode,
+            "saison_vol": self.saison_vol,
+            "est_weekend": self.est_weekend,
+            "origine": self.depart,
+            "destination": self.arrivee,
+            "distance": self.distance,
+            "pays_o": self.pays_o,
+            "pays_d": self.pays_d,
+            "depart_prevu_sin": self.depart_prevu_sin,
+            "depart_prevu_cos": self.depart_prevu_cos,
+            "arrivee_prevue_sin": self.arrivee_prevue_sin,
+            "arrivee_prevue_cos": self.arrivee_prevue_cos
         }
     
     @classmethod

@@ -7,6 +7,7 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, render_template, Response, make_response
 from typing import Dict, List, Any
 import requests
+from math import sin, cos, radians, atan2, sqrt
 
 CLIENT_ID = getenv("API_KEY")
 CLIENT_SECRET = getenv("API_SECRET")
@@ -212,6 +213,25 @@ def get_class_prediction(data: Dict[str, Any]) -> Response:
     response.status_code = 200
     return response
 
+
+def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    R = 6371  # Rayon de la Terre en kilomètres
+
+    # Convertir les coordonnées en radians
+    phi1 = radians(lat1)
+    phi2 = radians(lat2)
+    delta_phi = radians(lat2 - lat1)
+    delta_lambda = radians(lon2 - lon1)
+
+    # Formule de Haversine
+    a = sin(delta_phi / 2)**2 + cos(phi1) * cos(phi2) * sin(delta_lambda / 2)**2
+
+    c = 2 * atan2(sqrt(a), sqrt(1 - a))
+
+    distance = R * c
+    return distance
+
+
 @bp_back.route('/prediction', methods=['GET', 'POST'])
 def predict():
     """
@@ -220,27 +240,42 @@ def predict():
     if request.method == 'GET':
         return render_template('accueil.html', contenu_en_cours='formulaire')
     elif request.method == 'POST':
-        data = request.get_json()
-        type_return = get_class_prediction(data)
-        if type_return.status_code == 200:
-            class_prediction: str = type_return.json['prediction']  # type: ignore
-            match class_prediction:
-                case 'annule':
-                    return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='annule')
-                case 'detourne':
-                    return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='detourne')
-                case _:
-                    regress_prediction: Response = get_regress_prediction(data)
-                    if regress_prediction.status_code == 200:
-                        depart: float = regress_prediction.json['prediction'][0]    # type: ignore
-                        arrivee: float = regress_prediction.json['prediction'][1]   # type: ignore
-                        return render_template('accueil.html', contenu_en_cours='resultat_retard', depart=depart, arrivee=arrivee)
-                    else:
-                        return render_template('accueil.html', contenu_en_cours='erreur')
-        else:
-            response = make_response(jsonify({"prediction_class": "erreur de retour", "prediction_regress": "erreur de retour"}))
-            response.status_code = 400
-            return response
+        # Création d'instance du Vol
+        vol_to_predict: Vol = Vol()
+
+        # Création d'une référence au formulaire
+        form = request.form.get
+
+        # Récupération des données du formulaire
+        vol_to_predict.compagnie = form('compagnie', default='')
+        vol_to_predict.numero = form('numero', default='')
+        vol_to_predict.date_vol = form('date_vol', default='')
+        vol_to_predict.depart = form('depart', default='')
+        vol_to_predict.arrivee = form('arrivee', default='')
+        vol_to_predict.heure_depart = form('heure_depart', default='')
+        vol_to_predict.heure_arrivee = form('heure_arrivee', default='')
+        vol_to_predict.aircraft = form('aircraft', default='')
+        vol_to_predict.enrichir_geo()
+
+        # Création du dictionnaire de données à envoyer pour la prédiction
+        vol_features = vol_to_predict.to_dict()
+
+        # Transformation en features pour la prédiction
+        type_return = get_class_prediction(vol_features)
+        class_prediction: str = type_return.json['prediction']  # type: ignore
+        match class_prediction:
+            case 'annule':
+                return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='annule')
+            case 'detourne':
+                return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='detourne')
+            case _:
+                regress_prediction: Response = get_regress_prediction(data)
+                if regress_prediction.status_code == 200:
+                    depart: float = regress_prediction.json['prediction'][0]    # type: ignore
+                    arrivee: float = regress_prediction.json['prediction'][1]   # type: ignore
+                    return render_template('accueil.html', contenu_en_cours='resultat_retard', depart=depart, arrivee=arrivee)
+                else:
+                    return render_template('accueil.html', contenu_en_cours='erreur')
 
     else:
         return jsonify({"error": "Méthode non autorisée"}), 405

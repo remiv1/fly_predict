@@ -19,30 +19,37 @@
             <tr>
                 <th>Compagnie</th>
                 <th>Numéro du vol</th>
+                <th>Date</th>
                 <th>Départ</th>
                 <th>Arrivée</th>
                 <th>Heure départ</th>
                 <th>Heure arrivée</th>
+                <th>Appareil</th>
                 <th>Action</th>
             </tr>
         </thead>
         <tbody>
             {% for vol in vols %}
             <tr>
-                <td>{{ vol.airline }}</td>
-                <td>{{ vol.flight_number }}</td>
+                <td>{{ vol.compagnie }}</td>
+                <td>{{ vol.numero }}</td>
+                <td>{{ vol.date }}</td>
                 <td>{{ vol.depart }}</td>
                 <td>{{ vol.arrivee }}</td>
                 <td>{{ vol.heure_depart }}</td>
                 <td>{{ vol.heure_arrivee }}</td>
+                <td>{{ vol.aircraft }}</td>
                 <td>
                     <form method="POST" action="{{ url_for('bp_back.predict') }}">
                         <!-- Envoie les infos du vol pour prédiction -->
-                        <input type="hidden" name="airline" value="{{ vol.airline }}">
-                        <input type="hidden" name="flight_number" value="{{ vol.flight_number }}">
+                        <input type="hidden" name="compagnie" value="{{ vol.compagnie }}">
+                        <input type="hidden" name="numero" value="{{ vol.numero }}">
+                        <input type="hidden" name="date_vol" value="{{ vol.date }}">
                         <input type="hidden" name="depart" value="{{ vol.depart }}">
                         <input type="hidden" name="arrivee" value="{{ vol.arrivee }}">
-                        <input type="hidden" name="date" value="{{ vol.date }}">
+                        <input type="hidden" name="heure_depart" value="{{ vol.heure_depart }}">
+                        <input type="hidden" name="heure_arrivee" value="{{ vol.heure_arrivee }}">
+                        <input type="hidden" name="aircraft" value="{{ vol.aircraft }}">
                         <button type="submit">Prédire</button>
                     </form>
                 </td>

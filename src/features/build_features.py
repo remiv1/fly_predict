@@ -85,9 +85,9 @@ def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
 
         # Création de deux jeux de données : un pour la classification (annulé, détourné, autres) et un pour la régression
         df_vols_autres = df.loc[(df['est_annule'] == False) & (df['est_detourne'] == False)].copy()
-        df_class = df.iloc[:, [37, 38, 39, 2, 3, 10, 23, 30, 32, 36]].copy()
+        df_class = df.iloc[:, [37, 38, 39, 2, 3, 10, 23, 30, 36]].copy()
         log(f'Jeu de données de classification créé avec {len(df_class)} entrées.', FEAT_LOG)
-        df_regress = df_vols_autres.iloc[:, [38, 39, 2, 3, 42, 43, 44, 45, 14, 15, 40, 41, 10, 23, 30]].copy()
+        df_regress = df_vols_autres.iloc[:, [38, 39, 2, 3, 42, 43, 44, 45, 40, 41, 10, 23, 30]].copy()
         log(f'Jeu de données de régression créé avec {len(df_regress)} entrées.', FEAT_LOG)
 
         # Retour des deux DataFrames
@@ -108,7 +108,7 @@ def create_classification_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, An
         # Encodage des colonnes catégorielles
         cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d',
                            'depart_prevu_periode', 'saison_vol', 'est_weekend']
-        cat_cols_ordinal = ['distance', 'est_jumeau']
+        cat_cols_ordinal = ['distance']
 
         # Séparation des features et de la cible
         X = df.drop(columns=['statut_vol'])
@@ -170,7 +170,8 @@ def create_regression_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, Any], 
     try:
         # Encodage des colonnes catégorielles
         cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'saison_vol', 'est_weekend']
-        cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos', 'arrivee_prevue_sin', 'arrivee_prevue_cos', 'tps_avant_decollage', 'tps_apres_aterrissage']
+        cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos',
+                            'arrivee_prevue_sin', 'arrivee_prevue_cos']
 
         # Séparation des features et de la cible
         X = df.drop(columns=['retard_depart', 'retard_arrivee'])
