@@ -34,8 +34,6 @@ services:
     depends_on:
       bdd-container:
         condition: service_healthy
-    ports:
-      - "8000:8000"
     restart: always
 
   app-container:
@@ -49,7 +47,7 @@ services:
       bdd-container:
         condition: service_healthy
     volumes:
-      - ./src/models:/app/models
+      - ./src/models:/app/src/models
       - ./logs:/app/logs
     restart: always
 

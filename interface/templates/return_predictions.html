@@ -1,0 +1,11 @@
+<div class="form-container">
+    <h2>Résultats de la prédiction</h2>
+    <p>Résultat de la prédiction : {{ resultat_type }}</p>
+    {% if depart and arrivee %}
+        <p>Retard au départ : {{ depart }} minutes</p>
+        <p>Retard à l'arrivée : {{ arrivee }} minutes</p>
+    {% else %}
+        <p>Erreur lors de la récupération des données.</p>
+    {% endif %}
+
+</div>

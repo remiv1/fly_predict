@@ -6,6 +6,7 @@ from sqlalchemy.engine.url import URL
 from models import Base
 import os
 import routes
+import routes_models
 
 conf: Configuration = Configuration()
 
@@ -48,6 +49,7 @@ def teardown_db_session(exception: BaseException | None=None)-> None:
         db_session.close()
 
 app.register_blueprint(routes.bp)   # type: ignore
+app.register_blueprint(routes_models.bp_back)  # type: ignore
 
 if __name__ == "__main__":
     app.run(host='0.0.0.0', port=5000, debug=True)

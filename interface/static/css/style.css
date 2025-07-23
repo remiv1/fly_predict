@@ -121,6 +121,41 @@
         border-radius: var(--rounded-corner);
         box-shadow: var(--shadow-style);
     }
+    .tab-container {
+        max-width: 80%;
+        max-height: 50%;
+        overflow-y: visible;
+        margin: 0 auto;
+        padding: 3%;
+        background-color: var(--bckgrd-color);
+        border-radius: var(--rounded-corner);
+        box-shadow: var(--shadow-style);
+        margin-bottom: 10%;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        overflow-x: auto;
+        table-layout: fixed;
+    }
+    th {
+        background-color: var(--prim-color);
+        color: white;
+        width: 100%;
+    }
+    tbody {
+        width: 100%;
+    }
+    td {
+        word-break: break-word;
+        text-align: center;
+    }
+    tr:nth-child(even) {
+        background-color: var(--fith-color);
+    }
+    tr:nth-child(odd) {
+        background-color: var(--sxth-color);
+    }
     .required {
         color: red;
         font-weight: bolder;

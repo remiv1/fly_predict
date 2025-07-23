@@ -11,7 +11,7 @@ USE_LOG = 'use.log'
 
 # route principale d'accueil
 @bp.route('/')
-def accueil(prenom: str = '', nom: str = ''):
+def accueil():
     '''
     Affiche la page d'accueil de l'application. Si l'utilisateur est connecté, affiche son prénom et son nom.
     Si l'utilisateur n'est pas connecté, redirige vers la page de connexion.
@@ -21,7 +21,7 @@ def accueil(prenom: str = '', nom: str = ''):
     if 'prenom' in session and 'nom' in session:
         prenom = session['prenom']
         nom = session['nom']
-        return render_template('accueil.html', prenom=prenom, nom=nom)
+        return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire")
     # Si l'utilisateur n'est pas connecté, on l'envoie sur la page de connexion
     else:
         # Si l'utilisateur n'est pas connecté, on envoie sur la page de connexion
@@ -147,7 +147,7 @@ def create_account():
             identifiant=identifiant,
             shaMdp=password,
             Début=datetime.now().strftime('%Y-%m-%d'),
-            Fin=None,
+            Fin=None,   # type: ignore
             falseTest=0,
             Locked=False)  # type: ignore
         g.db_session.add(user)

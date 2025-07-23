@@ -106,7 +106,8 @@ def create_classification_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, An
     '''
     try:
         # Encodage des colonnes catégorielles
-        cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'depart_prevu_periode', 'saison_vol', 'est_weekend']
+        cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d',
+                           'depart_prevu_periode', 'saison_vol', 'est_weekend']
         cat_cols_ordinal = ['distance', 'est_jumeau']
 
         # Séparation des features et de la cible

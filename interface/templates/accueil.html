@@ -22,8 +22,13 @@
     </header>
     <main>
         <p style="text-align: center; font-size: 2.5em; font-weight: 900;">Bienvenue sur votre application Fly Predict, {{ prenom }} {{ nom }} !</p>
-        {% include 'en_cours.html' %}
-
+        {% if contenu_en_cours == 'formulaire' %}
+            {% include 'select_fly.html' %}
+        {% elif contenu_en_cours == 'resultats' %}
+            {% include 'return_predictions.html' %}
+        {% else %}
+            {% include 'error.html' %}
+        {% endif %}
     </main>
     <footer>
         <p>&copy; 2025 Fly predict. Tous droits réservés.</p>

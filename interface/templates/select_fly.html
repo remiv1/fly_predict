@@ -1,0 +1,54 @@
+<div class="form-container">
+    <form method="POST" action="{{ url_for('bp_back.rechercher_vols') }}">
+        <label for="depart">Départ (IATA) :</label>
+        <input type="text" id="depart" name="depart" required>
+
+        <label for="destination">Arrivée (IATA) :</label>
+        <input type="text" id="destination" name="destination" required>
+
+        <label for="date">Date :</label>
+        <input type="date" id="date" name="date" required>
+
+        <button type="submit">Rechercher</button>
+    </form>
+</div>
+{% if vols %}
+<div class="tab-container">
+    <table>
+        <thead>
+            <tr>
+                <th>Compagnie</th>
+                <th>Numéro du vol</th>
+                <th>Départ</th>
+                <th>Arrivée</th>
+                <th>Heure départ</th>
+                <th>Heure arrivée</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for vol in vols %}
+            <tr>
+                <td>{{ vol.airline }}</td>
+                <td>{{ vol.flight_number }}</td>
+                <td>{{ vol.depart }}</td>
+                <td>{{ vol.arrivee }}</td>
+                <td>{{ vol.heure_depart }}</td>
+                <td>{{ vol.heure_arrivee }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('bp_back.predict') }}">
+                        <!-- Envoie les infos du vol pour prédiction -->
+                        <input type="hidden" name="airline" value="{{ vol.airline }}">
+                        <input type="hidden" name="flight_number" value="{{ vol.flight_number }}">
+                        <input type="hidden" name="depart" value="{{ vol.depart }}">
+                        <input type="hidden" name="arrivee" value="{{ vol.arrivee }}">
+                        <input type="hidden" name="date" value="{{ vol.date }}">
+                        <button type="submit">Prédire</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
