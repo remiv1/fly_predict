@@ -28,7 +28,7 @@ Création du modèle de données et entrainement. Création de la base de donné
 - [ ] Écrire des requêtes de test pour vérifier l'intégrité des données
 Implémentation de l'API
 - [ ] Définir les endpoints de l'API
-- [ ] Choisir le framework pour l'API (Flask, FastAPI, etc.)
+- [X] Choisir le framework pour l'API (Flask, FastAPI, etc.)
 - [ ] Implémenter les endpoints de l'API
 - [ ] Tester les endpoints de l'API avec des requêtes simulées
 - [ ] Documenter l'API avec Swagger ou une autre documentation

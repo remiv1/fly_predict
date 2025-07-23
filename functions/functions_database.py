@@ -1,11 +1,10 @@
 import pandas as pd
 from logs import log
-from interface import db_session
-from interface.models import Airport, Flight, Departure, Arrival
-from functions.functions_treatement import topgun_logger
+from src.db_config import Session
+from src.db_models import Airport, Flight, Departure, Arrival
 from typing import Iterator, TypeVar, List
 
-local_session = db_session
+local_session = Session()
 
 T = TypeVar('T')
 
@@ -17,7 +16,6 @@ def batches_generator(data_list: List[T], batch_size: int = 5000) -> Iterator[Li
         yield data_list[i:i + batch_size]
 
 
-@topgun_logger("Injection des aéroports dans la base de données")
 def airports_inject(parquet_file: str) -> bool:
     """
     Fonction pour injecter les données des aéroports dans la base de données.
@@ -51,7 +49,6 @@ def airports_inject(parquet_file: str) -> bool:
     return return_value
 
 
-@topgun_logger("Injection des vols dans la base de données")
 def flights_inject(parquet_file: str) -> list[bool]:
     """
     Fonction pour injecter les données des vols dans la base de données.

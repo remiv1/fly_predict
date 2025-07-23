@@ -1,7 +1,7 @@
 import pandas as pd
 import numpy as np
-import time
 import shutil
+import gc
 from datetime import timedelta
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
@@ -10,44 +10,13 @@ from os.path import abspath, dirname, join as join_os, exists as exists_os, base
 from functions import functions_lufthansa as f_l
 from functions import functions_chargement as f_c
 from functions.functions_time_weather import int_to_time, time_to_string
-from typing import Any, Callable, TypeVar, ParamSpec, Tuple, List
+from typing import Any, Tuple, List
 from logs import log
-from functools import wraps
 
 DATA_LOG = 'data.log'
 AIRPORT_FILE = 'airports.parquet'
 
-P = ParamSpec("P")
-R = TypeVar("R")
-
-# Décorateur avec estimation du temps restant. utile pour les traitements
-# longs qui peuvent laisser penser que l'application est bloquée
-
-
-def topgun_logger(step_label: str = "") -> Callable[[Callable[P, R]], Callable[P, R]]:
-    '''
-    Décorateur typé pour journaliser une fonction avec un habillage stylé façon Top Gun ✈️
-
-    :param step_label: Étiquette descriptive à afficher avant/après exécution
-    :return: La fonction décorée avec log d'exécution
-    '''
-    def decorator(func: Callable[P, R]) -> Callable[P, R]:
-        @wraps(func)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            print(f"\n🛫💥 {step_label or func.__name__} — mise en tension des réacteurs...")
-            t0 = time.perf_counter()
-            result = func(*args, **kwargs)
-            t1 = time.perf_counter()
-            duration = t1 - t0
-            print(f"🧭 Altitude stable — mission accomplie en {duration:.2f}s ✅\n")
-            print("🎖️  BIP-BIP-Scratch... : objectif verrouillé, Maverick.\n" + "─" * 50)
-            return result
-        return wrapper
-    return decorator
-
 # Fonction de traitement d'un fichier d'aeroports (csv)
-
-
 def airports_process(airports_file: str) -> str:
     '''
     Traite un fichier CSV d'aéroports pour le convertir en fichier parquet.
@@ -138,6 +107,7 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
         - True si des aéroports ont été ajoutés avec succès,
     '''
     # Charger le fichier parquet existant
+    log(f"Chargement du fichier parquet des aéroports : {airports_parquet}", DATA_LOG)
     df_airports = pd.read_parquet(airports_parquet)
 
     # Trouver la liste des aéroports manquants dans le fichier des aéroports
@@ -145,6 +115,7 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
 
     # Ajout des aéroports manquants s'il y en a
     if len(lost_airports) != 0:
+        log(f"Recherche des aéroports manquants dans l'API Lufthansa pour les IATA : {lost_airports}", DATA_LOG)
         new_airports, airports_unknown = f_l.get_airports(lost_airports)
         # suppression des lignes contenant des aéroports inconnus
         if any(airport.strip() for airport in airports_unknown):
@@ -199,8 +170,10 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]:  # 
     # Charger les fichiers parquet
     df_flights = pd.read_parquet(flights_file)
     df_airports = pd.read_parquet(airport_file)
+    log(f"Chargement des fichiers : {flights_file} et {airport_file}", DATA_LOG)
 
     # Récupérer les aéroports manquants
+    log(f"Récupération des aéroports manquants dans le fichier de vols : {flights_file}", DATA_LOG)
     lost_airports = df_flights[~df_flights['Origin'].isin(df_airports['iata'])]['Origin'].unique()  # type: ignore
     log(f'Nombre d\'aéroports manquants : {len(lost_airports)}', DATA_LOG)  # type: ignore
     return lost_airports.tolist()  # type: ignore
@@ -385,6 +358,8 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
 
     # Fermeture de la session Spark
     spark.stop()
+    del spark
+    gc.collect()
 
     # Retourne le DataFrame final avec les informations de vols et d'aéroports
     return df, error, file_path
@@ -542,11 +517,10 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     # Retour de la fonction
     return df, output_path
 
-@topgun_logger("Téléchargement et traitement des données")
 def init_processed_data() -> Tuple[str, list[str]]:
     '''Initialise le dossier de données et crée un log de départ pour le traitement des données
     pour enfin procéder au pré-traitement et au traitement des données de vols et d'aéroports.
-    -------------------
+    
     :return: Tuple contenant le chemin du fichier des aéroports et une liste des fichiers de vols traités.
     '''
     # Création d'un log de départ
@@ -561,9 +535,9 @@ def init_processed_data() -> Tuple[str, list[str]]:
     data_raw_path = join_os(data_path, 'raw')
     data_processed_path = join_os(data_path, 'processed')
     if not exists_os(join_os(data_raw_path, 'Combined_Flights_2018.parquet')):
-        flights_files = f_c.download_data(source='robikscube/flight-delay-dataset-20182022', format='.parquet')
+        flights_files = sorted(f_c.download_data(source='robikscube/flight-delay-dataset-20182022', format='.parquet'))
     else:
-        flights_files = [join_os(data_raw_path, file) for file in listdir(data_raw_path) if file.endswith('.parquet')]
+        flights_files = sorted([join_os(data_raw_path, file) for file in listdir(data_raw_path) if file.endswith('.parquet')])
     if not exists_os(join_os(data_raw_path, 'airport.csv')):
         airports_file = f_c.download_data(source='maroofabdullah/airports-csv', format='.csv')
         log(f'Fichier airports.csv traité et enregistré dans {join_os(data_processed_path, "airports.parquet")}', DATA_LOG)
@@ -607,7 +581,6 @@ def init_processed_data() -> Tuple[str, list[str]]:
     log('Traitement des données de vols terminé.', DATA_LOG)
     return airports, flights_return
 
-@topgun_logger("Création du fichier de données de vols unique")
 def create_flights_dataset(flights_files: list[str]) -> bool:
     '''Crée un fichier de données unique à partir des fichiers de vols traités.
     -------------------
@@ -617,13 +590,19 @@ def create_flights_dataset(flights_files: list[str]) -> bool:
     import data
 
     # Chargement des données
+    log(f"Chargement des fichiers de vols : {flights_files}", DATA_LOG)
     dfs: List[pd.DataFrame] = []
     for flights_file in flights_files:
+        log(f"Chargement du fichier : {flights_file}", DATA_LOG)
         df = pd.read_parquet(flights_file)
         dfs.append(df)
+    
+    # Concaténation des DataFrames
+    log("Concaténation des DataFrames de vols", DATA_LOG)
     all_flights = pd.concat(dfs, ignore_index=True)
 
     # Sauvegarde du fichier de données
+    log("Sauvegarde du fichier de données de vols", DATA_LOG)
     output_path = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
 
     try:
@@ -641,7 +620,6 @@ def create_flights_dataset(flights_files: list[str]) -> bool:
         log(f"Erreur lors de la création du fichier de données : {e}", DATA_LOG)
         return False
 
-@topgun_logger("Suppression des fichiers bruts de données")
 def remove_raw_data_files() -> List[bool]:
     '''Supprime les fichiers bruts de données pour libérer de l'espace disque.
     -------------------
@@ -665,3 +643,4 @@ def remove_raw_data_files() -> List[bool]:
     else:
         log(f"Aucun fichier brut à supprimer dans : {raw_data_path}", DATA_LOG)
         return [True]
+    
