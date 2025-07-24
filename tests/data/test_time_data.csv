@@ -1,0 +1,6 @@
+flight_id,departure_time,arrival_time,duration_minutes,scheduled_time
+1,1430,1620,110,0130
+2,0900,1200,180,0300
+3,2330,0145,135,0215
+4,1815,2045,150,0230
+5,0630,0945,195,0315

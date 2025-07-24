@@ -64,9 +64,8 @@ def start_apis():
     log("Démarrage des APIs...", EP_LOG)
     try:
         # Utilise des chemins relatifs au WORKDIR
-        subprocess.Popen(["uvicorn", "src.small_api.small_api:app", "--host", "0.0.0.0", "--port", "8000"])
-        subprocess.Popen(["uvicorn", "src.big_api.big_api:app", "--host", "0.0.0.0", "--port", "8001"])
-        log("APIs démarrées avec succès sur les ports 8000 et 8001.", EP_LOG)
+        subprocess.Popen(["uvicorn", "src.api.big_api:app", "--host", "0.0.0.0", "--port", "8000"])
+        log("API démarrée avec succès sur le port 8000.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors du démarrage des APIs : {e}", EP_LOG)
         exit(1)

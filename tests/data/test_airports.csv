@@ -1,0 +1,8 @@
+id,ident,type,name,latitude,longitude,elevation_ft,continent,iso_country,iso_region,city,scheduled_service,gps_code,iata,local_code,home_link,wikipedia_link,keywords,altitude,country
+1,EGGW,large_airport,London Luton Airport,51.8746,-0.368333,526,EU,GB,GB-ENG,London,yes,EGGW,LTN,EGGW,http://www.london-luton.co.uk/,https://en.wikipedia.org/wiki/London_Luton_Airport,"Luton Airport, London Luton Airport",526,GB
+2,EGLL,large_airport,London Heathrow Airport,51.4706,-0.461941,83,EU,GB,GB-ENG,London,yes,EGLL,LHR,EGLL,http://www.heathrowairport.com/,https://en.wikipedia.org/wiki/London_Heathrow_Airport,"Heathrow Airport, London Heathrow Airport",83,GB
+3,LFPG,large_airport,Charles de Gaulle International Airport,49.012798,2.55,392,EU,FR,FR-J,Paris,yes,LFPG,CDG,LFPG,http://www.aeroportsdeparis.fr/,https://en.wikipedia.org/wiki/Charles_de_Gaulle_Airport,"Paris Airport, CDG, Charles de Gaulle",392,FR
+4,EDDF,large_airport,Frankfurt am Main Airport,50.033333,8.570556,364,EU,DE,DE-HE,Frankfurt am Main,yes,EDDF,FRA,EDDF,http://www.fraport.com/,https://en.wikipedia.org/wiki/Frankfurt_Airport,"Frankfurt Airport, Frankfurt am Main Airport",364,DE
+5,LEMD,large_airport,Madrid-Barajas Airport,40.471926,-3.56264,1998,EU,ES,ES-M,Madrid,yes,LEMD,MAD,LEMD,http://www.aena-aeropuertos.es/,https://en.wikipedia.org/wiki/Madrid%E2%80%93Barajas_Airport,"Madrid Airport, Barajas Airport",1998,ES
+6,INVALID,large_airport,Test Airport With No IATA,40.471926,-3.56264,1998,EU,ES,ES-M,Madrid,yes,TEST,\N,TEST,,,1998,ES
+7,LSZH,large_airport,Zurich Airport,47.464722,8.549167,1416,EU,CH,CH-ZH,Zurich,yes,LSZH,ZUR,LSZH,http://www.zurich-airport.com/,https://en.wikipedia.org/wiki/Zurich_Airport,"Zurich Airport",1416,CH

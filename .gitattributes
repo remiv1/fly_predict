@@ -1,0 +1,29 @@
+# Git attributes for DST Airlines project
+
+# Scripts shell - LF line endings et permissions exécutables
+*.sh text eol=lf
+run_tests.sh text eol=lf
+
+# Scripts PowerShell - CRLF line endings
+*.ps1 text eol=crlf
+
+# Python files - LF line endings
+*.py text eol=lf
+
+# Configuration files
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+Makefile text eol=lf
+Dockerfile* text eol=lf
+.env* text eol=lf
+
+# CSV files - garde les line endings originaux
+*.csv text
+
+# Binaries
+*.parquet binary
+*.pkl binary
+*.joblib binary

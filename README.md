@@ -1,95 +1,121 @@
-# DST Airlines - Prévision des retards de vol
+# DST Airlines - Prévision des retards de vol ✈️
 
-## Description
+[![Python](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://www.python.org/)
+[![Flask](https://img.shields.io/badge/Flask-2.0+-green.svg)](https://flask.palletsprojects.com/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-teal.svg)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-blue.svg)](https://www.docker.com/)
+[![Tests](https://img.shields.io/badge/Tests-Passing-brightgreen.svg)](#tests-unitaires)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+## 📋 Description
 
 Ce projet vise à prédire les retards des vols en exploitant des données historiques de vols d'avions.
-L'objectif est de créer un outil permettant d'anticiper les retards en fonction de divers paramètres (aeroport, horaires, météo...).
+L'objectif est de créer un outil intelligent permettant d'anticiper les retards en fonction de divers paramètres :
 
-## Structure du projet
+- ✈️ **Données des aéroports** (codes IATA, géolocalisation, altitude)
+- 🕒 **Horaires de vol** (heures de départ/arrivée, durées)
+- 🌤️ **Conditions météorologiques** (température, pression, humidité)
+- 📊 **Historique des retards** par compagnie et destination
+- 🚦 **Trafic aérien** et congestion des aéroports
 
-```md
-Mai25_bootcamp_de_airlines
-    └── .github                <- GitHub specific files, including workflows for CI/CD
-        ├── LICENSE
-        ├── README.md          <- The top-level README for developers using this project.
-        ├── data
-        │   ├── external       <- Data from third party sources.
-        │   ├── interim        <- Intermediate data that has been transformed.
-        │   ├── processed      <- The final, canonical data sets for modeling.
-        │   └── raw            <- The original, immutable data dump.
-        │
-        ├── logs               <- Logs from structure, training and predicting
-        │
-        ├── models             <- Trained and serialized models, model predictions, or model summaries
-        │
-        ├── notebooks          <- Jupyter notebooks. Naming convention is a number (for ordering),
-        │                         the creator's initials, and a short `-` delimited description, e.g.
-        │                         `1.0-jqp-initial-data-exploration`.
-        │
-        ├── references         <- Data dictionaries, manuals, and all other explanatory materials.
-        │
-        ├── reports            <- Generated analysis as HTML, PDF, LaTeX, etc.
-        │   └── figures        <- Generated graphics and figures to be used in reporting
-        │
-        ├── requirements.txt   <- The requirements file for reproducing the analysis environment, e.g.
-        │                         generated with `pip freeze > requirements.txt`
-        │
-        ├── src                <- Source code for use in this project.
-        │   ├── __init__.py    <- Makes src a Python module
-        │   │
-        │   ├── data           <- Scripts to download or generate data
-        │   │   └── make_dataset.py
-        │   │
-        │   ├── features       <- Scripts to turn raw data into features for modeling
-        │   │   └── build_features.py
-        │   │
-        │   ├── models         <- Scripts to train models and then use trained models to make
-        │   │   │                 predictions
-        │   │   ├── predict_model.py
-        │   │   └── train_model.py
-        │   │
-        │   ├── visualization  <- Scripts to create exploratory and results oriented visualizations
-        │   │   └── visualize.py
-        │   └── config         <- Describe the parameters used in train_model.py and predict_model.py
-        |
-        ├── app                <- Flask application files
-        │    │
-        │    ├── __init__.py   <- Initializes the Flask app and brings together all components
-        │    ├── models.py     <- Classes for handling data models
-        │    ├── routes.py     <- Routes for the Flask application
-        │    ├── static        <- Static files such as images, CSS, and JavaScript
-        │    │    ├── css      <- CSS files for styling
-        │    │    ├── js       <- JavaScript files for interactivity
-        │    │    └── images   <- Images used in the application
-        │    └── templates     <- HTML templates for rendering views
-        │
-        ├── app.py             <- The main Flask app file
-        └── docker-compose.yml <- Docker Compose file for container orchestration
+Le système utilise des algorithmes de machine learning pour fournir des prédictions précises et aide les compagnies aériennes à mieux planifier leurs opérations.
+
+## 🏗️ Structure du projet
+
+```
+Mai25_bootcamp_de_airlines/
+├── 📁 data/
+│   ├── raw/                    <- Données brutes originales (fichiers Parquet Kaggle)
+│   └── processed/              <- Données nettoyées prêtes pour le ML
+│
+├── 📁 functions/               <- Modules fonctionnels du projet
+│   ├── functions_chargement.py      <- Téléchargement et extraction des données
+│   ├── functions_treatement.py      <- Nettoyage et transformation des données
+│   ├── functions_time_weather.py    <- Gestion du temps et météo
+│   ├── functions_database.py        <- Interactions avec la base de données
+│   ├── functions_lufthansa.py       <- Integration API Lufthansa
+│   └── is_supported.py              <- Vérification support aéroports
+│
+├── 📁 interface/               <- Application Flask (Frontend)
+│   ├── app.py                       <- Application Flask principale
+│   ├── routes_front.py              <- Routes pour l'interface utilisateur
+│   ├── routes_models.py             <- Routes pour les prédictions
+│   ├── models.py                    <- Modèles de données Flask
+│   ├── database.py                  <- Configuration base de données
+│   ├── static/                      <- Fichiers statiques (CSS, JS, images)
+│   └── templates/                   <- Templates HTML Jinja2
+│
+├── 📁 routes/                  <- API Backend (FastAPI)
+│   ├── api.py                       <- Routes API principales
+│   ├── main.py                      <- Point d'entrée FastAPI
+│   └── security.py                  <- Authentification et sécurité
+│
+├── 📁 src/                     <- Code source ML et traitement
+│   ├── data/                        <- Scripts de génération de données
+│   ├── features/                    <- Extraction de caractéristiques
+│   ├── models/                      <- Entraînement et prédiction ML
+│   ├── visualization/               <- Génération de graphiques
+│   └── big_api/                     <- API étendue
+│
+├── 📁 tests/                   <- Tests unitaires
+│   ├── data/                        <- Fichiers CSV de test
+│   ├── test_functions_*.py          <- Tests des modules functions/
+│   ├── run_tests.py                 <- Script d'exécution des tests
+│   └── README.md                    <- Documentation des tests
+│
+├── 📁 notebooks/               <- Notebooks Jupyter d'exploration
+│   ├── data_exploration.ipynb       <- Exploration des données
+│   ├── model.ipynb                  <- Développement des modèles
+│   └── api_lufthansa.ipynb          <- Tests API Lufthansa
+│
+├── 📁 logs/                    <- Fichiers de journalisation
+├── 📁 documentation/           <- Documentation technique
+│
+├── 🐳 docker-compose.yml       <- Orchestration des conteneurs
+├── 🐳 Dockerfile.*             <- Images Docker spécialisées
+├── 📋 requirements-*.txt       <- Dépendances Python
+├── 🧪 run_tests.sh             <- Script de tests (Linux/Unix)
+├── 🧪 run_tests.ps1            <- Script de tests (Windows)
+├── ⚙️ entrypoint.py            <- Point d'entrée principal
+└── 📖 README.md                <- Ce fichier
 ```
 
-## Technologies utilisées
+## 🛠️ Technologies utilisées
 
-* Langage :             Python
-* Bases de données :    MariaDB
-* API :                 Flask en front, Lufthansa API, FastAPI en back
-* ML :                  RandomForestClassifier, HistGradientBoostingRegressor
-* Déploiement :         Docker, Github Actions
-* Version Java :        17 ou inférieure
+### Backend & Infrastructure
+- **Langage :** Python 3.12+
+- **Framework Web :** Flask (Frontend) + FastAPI (Backend API)
+- **Base de données :** MariaDB
+- **Conteneurisation :** Docker & Docker Compose
+- **CI/CD :** GitHub Actions
 
-## Installation et utilisation
+### Machine Learning
+- **Algorithmes :** RandomForestClassifier, HistGradientBoostingRegressor
+- **Librairies :** scikit-learn, pandas, numpy
+- **Traitement de données :** Apache Spark (pour les gros volumes)
 
-### Points d'attention
+### APIs et Services
+- **API Météo :** OpenMeteo
+- **API Aéroports :** Lufthansa Group API
+- **Gestion des logs :** Module logging personnalisé
 
-* Assurez-vous d'avoir Docker et Docker Compose installés sur votre machine.
-* Vérifiez que vous avez les droits d'accès pour cloner le dépôt et exécuter les commandes Docker.
-* Pour la base de données, assurez-vous que les variables d'environnement sont correctement définies dans le fichier `.env`.
-* Pour l'API Lufthansa, vous devez obtenir une clé API et un secret depuis le portail développeur de Lufthansa.
-* Assurez-vous que la version de Java installée est 17 ou inférieure pour éviter les problèmes de compatibilité.
-* Compte-tenu de la taille des données, sur un environnement windows et Docker-desktop, il est recommandé d'augmenter la mémoire allouée à Docker à 24Go pour éviter les problèmes de mémoire lors du traitement des données.
+### Frontend
+- **Templates :** Jinja2
+- **Styles :** CSS3, Bootstrap
+- **JavaScript :** Vanilla JS
 
-### Création d'un .wslconfig dans le dossier utilisateur
+## 🚀 Installation et utilisation
 
-Créer un fichier `.wslconfig` dans le dossier utilisateur (C:\Users\<VotreNomUtilisateur>) avec le contenu suivant :
+### Prérequis système
+
+- **Docker** & **Docker Compose** installés
+- **Python 3.12+** (pour le développement local)
+- **Git** pour cloner le repository
+- **24GB RAM** recommandés pour Docker Desktop (Windows)
+
+### 🔧 Configuration Docker (Windows)
+
+Créer un fichier `.wslconfig` dans le dossier utilisateur (`C:\Users\<VotreNomUtilisateur>`) :
 
 ```ini
 [wsl2]
@@ -98,55 +124,226 @@ processors=12
 swap=4GB
 ```
 
-### Cloner le dépôt
+### 📥 Installation
 
+1. **Cloner le repository**
 ```bash
-
 git clone https://github.com/DataScientest-Studio/mai25_bootcamp_de_airlines.git
-cd DST-Airlines
+cd mai25_bootcamp_de_airlines
 ```
 
-
-### Configurer la base de données
-
-Créer un fichier `.env` à la racine du projet avec les variables d'environnement suivantes :
-DB_USER, DB_PASSWORD, DB_HOST, DB_NAME,
-API_KEY (Clé Lufthansa API), API_SECRET (Secret Lufthansa API)
-
+2. **Configurer les variables d'environnement**
 ```bash
-touch .env
-cat model-env.txt > .env
+# Créer le fichier .env
+cp model-env.txt .env
+
+# Éditer .env avec vos clés API
+# DB_USER, DB_PASSWORD, DB_HOST, DB_NAME
+# API_KEY (Clé Lufthansa API)
+# API_SECRET (Secret Lufthansa API)
+# KAGGLE_API_USERNAME, KAGGLE_API_SECRET
 ```
 
-### Lancer l'application
-
+3. **Lancer avec Docker**
 ```bash
 docker-compose up --build
 ```
 
-## Workflow Git
+### 🔑 Configuration des APIs
 
-* Branches :
-        - main (stable)
-        - dev (en cours)
-        - data collection
-        - model training
-* Pull requests :
-        - Toute modification passe par une PR avec revue de l'équipe.
-* Issues :
-        - Répartition des tâches et suivi
+#### API Lufthansa
+1. Créer un compte sur [Lufthansa Developer Portal](https://developer.lufthansa.com/)
+2. Créer une application et récupérer les clés `API_KEY` et `API_SECRET`
+3. Ajouter ces clés dans le fichier `.env`
 
-## Membres de l'équipe
+#### API Kaggle (pour les données)
+1. Créer un compte sur [Kaggle](https://www.kaggle.com/)
+2. Aller dans Account → API → Create New API Token
+3. Ajouter `KAGGLE_API_USERNAME` et `KAGGLE_API_SECRET` dans `.env`
 
-* Alumni
-        - Namir CHELGHOUM
-                - (A définir)
-        - Rémi VERSCHUUR
-                - HTML/CSS/Flask/MariaDB
-        - Romain FIOU
-                - (A définir)
-        - Samuel BABO
-                - (A définir)
-* Cadres
-        - Vincent V
-        - NicoTheDataSherpa
+## 🧪 Tests unitaires
+
+Le projet inclut une suite complète de tests unitaires pour assurer la qualité du code.
+
+### Structure des tests
+```
+tests/
+├── data/                      <- Fichiers CSV de test
+├── test_functions_time_weather.py    <- Tests gestion temps/météo
+├── test_functions_treatement.py      <- Tests traitement données
+├── test_is_supported.py              <- Tests API Lufthansa
+├── run_tests.py                      <- Script Python multiplateforme
+└── README.md                         <- Documentation détaillée
+```
+
+### Exécution des tests
+
+#### Linux/Unix/macOS
+```bash
+./run_tests.sh                    # Tous les tests
+./run_tests.sh -v test_module     # Test spécifique en mode verbose
+./run_tests.sh --list             # Lister les tests disponibles
+```
+
+#### Windows
+```powershell
+.\run_tests.ps1                   # Tous les tests
+.\run_tests.ps1 test_module       # Test spécifique
+```
+
+#### Multiplateforme
+```bash
+python tests/run_tests.py         # Tous les tests
+python -m unittest tests.test_functions_time_weather -v
+```
+
+### Couverture des tests
+- ✅ Fonctions de traitement des données
+- ✅ Gestion du temps et météo
+- ✅ APIs externes (avec mocks)
+- ✅ Validation des formats de données
+- ✅ Gestion des erreurs et exceptions
+
+## 🌐 Architecture du système
+
+### Microservices
+1. **Frontend Flask** (`interface/`) - Interface utilisateur web
+2. **API Backend** (`routes/`) - API REST avec FastAPI
+3. **Traitement ML** (`src/`) - Pipeline de machine learning
+4. **Base de données** - MariaDB pour persistance
+
+### Flux de données
+```
+Données Kaggle → functions/chargement → data/raw →
+functions/treatement → data/processed → src/models →
+API predictions → interface/templates → Utilisateur
+```
+
+## 📊 Pipeline Machine Learning
+
+### 1. Collecte de données
+- **Source :** Kaggle datasets (données historiques de vols)
+- **APIs :** Lufthansa (aéroports), OpenMeteo (météo)
+- **Format :** Parquet pour les performances
+
+### 2. Préprocessing
+- Nettoyage des données manquantes
+- Normalisation des codes aéroports (IATA)
+- Feature engineering (période jour, conditions météo)
+
+### 3. Modèles
+- **Classification :** Retard oui/non
+- **Régression :** Durée du retard en minutes
+- **Validation croisée** et optimisation hyperparamètres
+
+### 4. Déploiement
+- API REST pour prédictions temps réel
+- Interface web pour visualisation
+- Monitoring des performances
+
+## 🐳 Déploiement Docker
+
+### Services configurés
+- **app** - Application Flask frontend
+- **api** - API FastAPI backend  
+- **db** - Base de données MariaDB
+- **redis** - Cache (optionnel)
+
+### Commandes utiles
+```bash
+# Lancer en mode développement
+docker-compose up
+
+# Lancer en arrière-plan
+docker-compose up -d
+
+# Voir les logs
+docker-compose logs -f app
+
+# Arrêter les services
+docker-compose down
+
+# Reconstruire après modifications
+docker-compose up --build
+```
+
+## 🔄 Workflow Git
+
+### Branches
+- **`main`** - Version stable en production
+- **`last_sprint`** - Version de développement actuelle
+- **`feature/*`** - Nouvelles fonctionnalités
+- **`bugfix/*`** - Corrections de bugs
+
+### Processus de développement
+1. Créer une branche depuis `last_sprint`
+2. Développer et tester localement
+3. Créer une Pull Request
+4. Revue de code par l'équipe
+5. Merge après validation
+
+## 📁 Modules fonctionnels
+
+### `functions/`
+- **`functions_chargement.py`** - Téléchargement automatisé des données Kaggle
+- **`functions_treatement.py`** - Nettoyage et transformation des datasets
+- **`functions_time_weather.py`** - Gestion des fuseaux horaires et météo
+- **`functions_database.py`** - ORM et requêtes optimisées
+- **`functions_lufthansa.py`** - Interface avec l'API Lufthansa
+- **`is_supported.py`** - Validation des codes aéroports
+
+### `interface/`
+- Interface web responsive avec Flask
+- Templates Jinja2 pour le rendu dynamique
+- Gestion des sessions utilisateur
+- Visualisations interactives des prédictions
+
+### `routes/`
+- API REST avec FastAPI
+- Documentation automatique (Swagger)
+- Authentification JWT
+- Rate limiting et sécurité
+
+## 📝 Logging et monitoring
+
+### Configuration des logs
+```python
+# Utilisation du module logs/
+from logs import log
+log("Message d'information", "data.log")
+```
+
+### Niveaux de logging
+- **INFO** - Opérations normales
+- **WARNING** - Situations inattendues
+- **ERROR** - Erreurs récupérables
+- **CRITICAL** - Erreurs système
+
+## 🤝 Contributeurs
+
+### Équipe Alumni DataScientest
+- **Namir CHELGHOUM** - Data Engineering & Pipeline ML
+- **Rémi VERSCHUUR** - Frontend (HTML/CSS/Flask) & Base de données (MariaDB)
+- **Romain FIOU** - Backend API & Déploiement Docker
+- **Samuel BABO** - Machine Learning & Analyse de données
+
+### Encadrement
+- **Vincent V** - Mentor technique
+- **NicoTheDataSherpa** - Coach projet
+
+## 📞 Support et contact
+
+- **Issues GitHub** - Pour les bugs et demandes de fonctionnalités
+- **Discussions** - Pour les questions générales
+- **Documentation** - Dossier `documentation/` pour guides détaillés
+
+## 📄 License
+
+Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
+
+---
+
+<div align="center">
+  <strong>🚀 DST Airlines - Prédictions de vols intelligentes</strong><br>
+  <em>Développé avec ❤️ par l'équipe DataScientest</em>
+</div>
