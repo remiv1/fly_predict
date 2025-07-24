@@ -1,15 +1,15 @@
 <div class="form-container">
     <form method="POST" action="{{ url_for('bp_back.rechercher_vols') }}">
-        <input type="text" id="depart_search" name="depart_search" placeholder="Tapez un aéroport de départ..." required>
+        <input style="width: 33%;" type="text" id="depart_search" name="depart_search" placeholder="Tapez un aéroport de départ..." required>
         <ul id="depart_suggestions" class="dropdown"></ul>
         <input type="hidden" id="depart" name="depart" required>
 
-        <input type="text" id="destination_search" name="destination_search" placeholder="Tapez un aéroport d'arrivée..." required>
+        <input style="width: 33%;" type="text" id="destination_search" name="destination_search" placeholder="Tapez un aéroport d'arrivée..." required>
         <ul id="destination_suggestions" class="dropdown"></ul>
         <input type="hidden" id="destination" name="destination" required>
 
         <label for="date">Date :</label>
-        <input type="date" id="date" name="date" required>
+        <input type="date" id="date" name="date" min="{{ today }}" required>
 
         <button type="submit">Rechercher</button>
     </form>
