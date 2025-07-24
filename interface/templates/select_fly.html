@@ -1,10 +1,12 @@
 <div class="form-container">
     <form method="POST" action="{{ url_for('bp_back.rechercher_vols') }}">
-        <label for="depart">Départ (IATA) :</label>
-        <input type="text" id="depart" name="depart" required>
+        <input type="text" id="depart_search" name="depart_search" placeholder="Tapez un aéroport de départ..." required>
+        <ul id="depart_suggestions" class="dropdown"></ul>
+        <input type="hidden" id="depart" name="depart" required>
 
-        <label for="destination">Arrivée (IATA) :</label>
-        <input type="text" id="destination" name="destination" required>
+        <input type="text" id="destination_search" name="destination_search" placeholder="Tapez un aéroport d'arrivée..." required>
+        <ul id="destination_suggestions" class="dropdown"></ul>
+        <input type="hidden" id="destination" name="destination" required>
 
         <label for="date">Date :</label>
         <input type="date" id="date" name="date" required>
@@ -33,7 +35,7 @@
             <tr>
                 <td>{{ vol.compagnie }}</td>
                 <td>{{ vol.numero }}</td>
-                <td>{{ vol.date }}</td>
+                <td>{{ vol.date_vol }}</td>
                 <td>{{ vol.depart }}</td>
                 <td>{{ vol.arrivee }}</td>
                 <td>{{ vol.heure_depart }}</td>
@@ -59,3 +61,4 @@
     </table>
 </div>
 {% endif %}
+<script src="{{ url_for('static', filename='js/selection.js') }}"></script>

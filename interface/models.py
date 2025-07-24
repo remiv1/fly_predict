@@ -1,17 +1,33 @@
 from sqlalchemy import Column, Integer, String, Date, Boolean, Float
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 from typing import Dict, Any, List
 from datetime import datetime
-from app import Session
+from database import Base, Session
 from logs import log
-from routes_models import haversine
+
+from math import sin, cos, radians, atan2, sqrt
 import numpy as np
 
 DB_LOG = 'database.log'
 USE_LOG = 'use.log'
 
-Base = declarative_base()
+def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    R = 6371  # Rayon de la Terre en kilomètres
+
+    # Convertir les coordonnées en radians
+    phi1 = radians(lat1)
+    phi2 = radians(lat2)
+    delta_phi = radians(lat2 - lat1)
+    delta_lambda = radians(lon2 - lon1)
+
+    # Formule de Haversine
+    a = sin(delta_phi / 2)**2 + cos(phi1) * cos(phi2) * sin(delta_lambda / 2)**2
+
+    c = 2 * atan2(sqrt(a), sqrt(1 - a))
+
+    distance = R * c
+    return distance
+
 
 class Airport(Base):
     '''
@@ -68,8 +84,8 @@ class Vol:
         - aircraft (str | None): Code de l'avion, peut être None si non fourni.
     """
     def __init__(self, compagnie: str='', numero: str='', depart: str='', arrivee: str='',
-                 heure_depart: str='', heure_arrivee: str='', date_vol: str | None = None, aircraft: str | None = None
-                ) -> None:
+                 heure_depart: str='dateT12:00', heure_arrivee: str='dateT12:00',
+                 date_vol: str | None = None, aircraft: str | None = None) -> None:
         """
         Initialise un vol.
         """
@@ -77,11 +93,11 @@ class Vol:
         self.numero = numero
         self.depart = depart
         self.arrivee = arrivee
-        self.heure_depart = heure_depart
-        self.heure_arrivee = heure_arrivee
+        self.heure_depart = heure_depart.split("T")[1]
+        self.heure_arrivee = heure_arrivee.split("T")[1]
         self.date_vol = date_vol
         self.aircraft = aircraft
-        depart_h = int(heure_depart.split("T")[1].split(":")[0]) if heure_depart else None
+        depart_h = int(self.heure_depart.split(":")[0]) if self.heure_depart else None
         if not depart_h:
             self.depart_prevu_periode = None
         elif 6 <= depart_h < 12:
@@ -106,13 +122,20 @@ class Vol:
             self.saison_vol = "ete"
         else:
             self.saison_vol = "automne"
-        heure_depart_h, heure_depart_m = map(int, self.heure_depart.split("T")[1].split(":")[:2])
-        heure_arrivee_h, heure_arrivee_m = map(int, self.heure_arrivee.split("T")[1].split(":")[:2])
+        heure_depart_h, heure_depart_m = map(int, self.heure_depart.split(":"))
+        heure_arrivee_h, heure_arrivee_m = map(int, self.heure_arrivee.split(":"))
         self.depart_prevu_sin: float = np.sin(2 * np.pi * (heure_depart_h * 60 + heure_depart_m)/1440)
         self.depart_prevu_cos: float = np.cos(2 * np.pi * (heure_depart_h * 60 + heure_depart_m)/1440)
         self.arrivee_prevue_sin: float = np.sin(2 * np.pi * (heure_arrivee_h * 60 + heure_arrivee_m)/1440)
         self.arrivee_prevue_cos: float = np.cos(2 * np.pi * (heure_arrivee_h * 60 + heure_arrivee_m)/1440)
         self.est_weekend = jour_vol >= 5
+        self.latitude_depart: float | None = None
+        self.longitude_depart: float | None = None
+        self.latitude_arrivee: float | None = None
+        self.longitude_arrivee: float | None = None
+        self.pays_o: str | None = None
+        self.pays_d: str | None = None
+        self.distance: float | None = None
 
     def enrichir_geo(self) -> None:
         """
@@ -124,9 +147,9 @@ class Vol:
             # Récupération des informations géographiques de départ
             depart_info = session.query(Airport).filter_by(iata=self.depart).first()
             if depart_info:
-                self.latitude_depart = depart_info.latitude
-                self.longitude_depart = depart_info.longitude
-                self.pays_d = depart_info.pays
+                self.latitude_depart = depart_info.latitude  # type: ignore
+                self.longitude_depart = depart_info.longitude  # type: ignore
+                self.pays_d = depart_info.pays  # type: ignore
         except Exception as e:
             log(f"Erreur lors de la récupération des informations géographiques de départ : {e}", USE_LOG)
 
@@ -134,9 +157,9 @@ class Vol:
             # Récupération des informations géographiques d'arrivée
             arrivee_info = session.query(Airport).filter_by(iata=self.arrivee).first()
             if arrivee_info:
-                self.latitude_arrivee = arrivee_info.latitude
-                self.longitude_arrivee = arrivee_info.longitude
-                self.pays_o = arrivee_info.pays
+                self.latitude_arrivee = arrivee_info.latitude   # type: ignore
+                self.longitude_arrivee = arrivee_info.longitude  # type: ignore
+                self.pays_o = arrivee_info.pays # type: ignore
         except Exception as e:
             log(f"Erreur lors de la récupération des informations géographiques d'arrivée : {e}", USE_LOG)
         finally:
@@ -153,7 +176,7 @@ class Vol:
 
     def to_dict(self) -> Dict[str, Any]:
         """
-        Convertit un vol en dictionnaire.
+        Convertit un vol en dictionnaire. Utile pour la sérialisation JSON et le débogage.
         """
         return {
             "depart_prevu_periode": self.depart_prevu_periode,
@@ -183,7 +206,7 @@ class Vol:
             heure_depart=segment["Departure"]["ScheduledTimeLocal"]["DateTime"],
             heure_arrivee=segment["Arrival"]["ScheduledTimeLocal"]["DateTime"],
             aircraft=segment.get("Equipment", {}).get("AircraftCode", None),
-            date=date
+            date_vol=date
         )
 
     @classmethod

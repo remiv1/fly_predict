@@ -48,6 +48,7 @@ services:
         condition: service_healthy
     volumes:
       - ./src/models:/app/src/models
+      - ./src/features:/app/src/features
       - ./logs:/app/logs
     restart: always
 

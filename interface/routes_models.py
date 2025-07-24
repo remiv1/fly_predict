@@ -2,18 +2,19 @@ from os import listdir, getenv
 import re
 import joblib
 import pandas as pd
-from models import Vol
 from datetime import datetime
-from flask import Blueprint, request, jsonify, render_template, Response, make_response
+from models import Vol
+from flask import Blueprint, request, jsonify, render_template, Response, make_response, session
 from typing import Dict, List, Any
 import requests
-from math import sin, cos, radians, atan2, sqrt
+from logs import log
 
 CLIENT_ID = getenv("API_KEY")
 CLIENT_SECRET = getenv("API_SECRET")
 API_URL = getenv("API_URL")
-MODEL_PATH = '/src/models/'
-FEATURES_PATH = '/src/features/'
+MODEL_PATH = '/app/src/models/'
+FEATURES_PATH = '/app/src/features/'
+USE_LOG = 'use.log'
 bp_back: Blueprint = Blueprint('bp_back',
                                __name__,
                                url_prefix='/api')
@@ -55,7 +56,7 @@ def get_schedule(origin: str | None, destination: str | None, date: str | None, 
         "X-Originating-IP": "83.113.156.228"
     }
     params: Dict[str, Any] = {
-        "directFlights": "0",
+        "directFlights": "1",
         "limit": limite
     }
 
@@ -180,8 +181,7 @@ def get_regress_prediction(data: Dict[str, Any]) -> Response:
         response = make_response(jsonify({"error": str(e)}))
         response.status_code = 400
         return response
-
-    response = make_response(jsonify({"prediction": [float(val) for val in prediction]}))  # type: ignore
+    response = make_response(jsonify({"prediction": prediction.flatten().tolist()}))    # type: ignore
     response.status_code = 200
     return response
 
@@ -214,24 +214,6 @@ def get_class_prediction(data: Dict[str, Any]) -> Response:
     return response
 
 
-def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    R = 6371  # Rayon de la Terre en kilomètres
-
-    # Convertir les coordonnées en radians
-    phi1 = radians(lat1)
-    phi2 = radians(lat2)
-    delta_phi = radians(lat2 - lat1)
-    delta_lambda = radians(lon2 - lon1)
-
-    # Formule de Haversine
-    a = sin(delta_phi / 2)**2 + cos(phi1) * cos(phi2) * sin(delta_lambda / 2)**2
-
-    c = 2 * atan2(sqrt(a), sqrt(1 - a))
-
-    distance = R * c
-    return distance
-
-
 @bp_back.route('/prediction', methods=['GET', 'POST'])
 def predict():
     """
@@ -252,8 +234,8 @@ def predict():
         vol_to_predict.date_vol = form('date_vol', default='')
         vol_to_predict.depart = form('depart', default='')
         vol_to_predict.arrivee = form('arrivee', default='')
-        vol_to_predict.heure_depart = form('heure_depart', default='')
-        vol_to_predict.heure_arrivee = form('heure_arrivee', default='')
+        vol_to_predict.heure_depart = 'dateT' + form('heure_depart', default='')
+        vol_to_predict.heure_arrivee = 'dateT' + form('heure_arrivee', default='')
         vol_to_predict.aircraft = form('aircraft', default='')
         vol_to_predict.enrichir_geo()
 
@@ -265,15 +247,19 @@ def predict():
         class_prediction: str = type_return.json['prediction']  # type: ignore
         match class_prediction:
             case 'annule':
-                return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='annule')
+                return render_template('accueil.html', contenu_en_cours='resultats', resultat_type='annule')
             case 'detourne':
-                return render_template('accueil.html', contenu_en_cours='resultat', resultat_type='detourne')
+                return render_template('accueil.html', contenu_en_cours='resultats', resultat_type='detourne')
             case _:
-                regress_prediction: Response = get_regress_prediction(data)
+                regress_prediction: Response = get_regress_prediction(vol_features)
+                log(f'Prédiction de classification : {class_prediction}\nuser_session : {session["idsession"]}', USE_LOG)
+                log(f'Prédiction de régression : {regress_prediction.json}\nuser_session : {session["idsession"]}', USE_LOG)
                 if regress_prediction.status_code == 200:
                     depart: float = regress_prediction.json['prediction'][0]    # type: ignore
+                    depart = f'{int(round(depart))//60} heures {int(round(depart))%60} minutes'    # type: ignore
                     arrivee: float = regress_prediction.json['prediction'][1]   # type: ignore
-                    return render_template('accueil.html', contenu_en_cours='resultat_retard', depart=depart, arrivee=arrivee)
+                    arrivee = f'{int(round(arrivee))//60} heures {int(round(arrivee))%60} minutes'   # type: ignore
+                    return render_template('accueil.html', contenu_en_cours='resultats', depart=depart, arrivee=arrivee, resultat_type='Vol maintenu, horaires sous réserve.')
                 else:
                     return render_template('accueil.html', contenu_en_cours='erreur')
 
@@ -285,8 +271,34 @@ def rechercher_vols():
     depart: str | None = request.form.get('depart')
     destination = request.form.get('destination')
     date = request.form.get('date')
-
+    log(f'Recherche de vols : {depart} vers {destination} le {date}\nuser_session : {session["idsession"]}', USE_LOG)
     vols = get_schedule(origin=depart, destination=destination, date=date, bearer_token=None, limite=20)  # appel API Lufthansa
-    vols_list = [v.to_dict() for v in vols]
+    return render_template('accueil.html', contenu_en_cours='formulaire', vols=vols)
 
-    return render_template('accueil.html', contenu_en_cours='formulaire', vols=vols_list)
+@bp_back.route('/airports', methods=['GET'])
+def search_airports():
+    query = request.args.get('query', '', type=str.strip)
+
+    # Création d'une session SQLAlchemy
+    from models import Airport
+    from database import Session
+    session = Session()
+
+    if not query or len(query) < 2:
+        return jsonify([])
+    
+    results = (
+        session.query(Airport)
+        .filter(Airport.nom.ilike(f'%{query}%'))    # type: ignore
+        .order_by(Airport.nom.asc())    # type: ignore
+        .limit(10)
+        .all()
+    )
+
+    airports = [
+        {"name": airport.nom, "iata": airport.iata}
+        for airport in results
+    ]
+
+    session.close()
+    return jsonify(airports)

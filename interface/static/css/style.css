@@ -67,6 +67,9 @@
         background-color: var(--sec-color);
         box-shadow: 0 6px 12px var(--frth-color);
     }
+    form ul {
+        width: 50%;
+    }
 /* Styles par id */
     #header-container {
         text-align: center;
@@ -103,7 +106,16 @@
         height: 100px;
         margin-bottom: 10px;
     }
-/* Styles par classe */
+    /* Styles par classe */
+    .prediction {
+        text-align: center;
+        color: var(--thrd-color);
+        font-weight: 700;
+        font-size: 1.5em;
+        font-style: italic;
+        text-decoration-line: underline;
+        text-transform: capitalize;
+    }
     .container-travaux {
         height: 200px;
         padding: 20px;
@@ -196,4 +208,23 @@
     .form-title-container {
         text-align: center;
         margin-bottom: 20px;
+    }
+    .dropdown {
+        border: 1px solid #ccc;
+        max-height: 200px;
+        overflow-y: auto;
+        position: absolute;
+        background: white;
+        list-style-type: none;
+        margin: 0;
+        padding: 0;
+        width: 50%;
+        z-index: 10;
+    }
+    .dropdown li {
+        padding: 1px;
+        cursor: pointer;
+    }
+    .dropdown li:hover {
+        background-color: #eee;
     }

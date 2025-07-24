@@ -30,7 +30,7 @@ def accueil():
 
 # routes pour la connexion et la déconnexion
 @bp.route('/login', methods=['GET', 'POST'])
-def login(message: str = ''):
+def login():
     '''
     Gère la connexion des utilisateurs. Si la méthode de la requête est POST, elle traite les données du formulaire
     de connexion. Si la méthode de la requête est GET, elle affiche le formulaire de connexion.

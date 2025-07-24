@@ -1,11 +1,13 @@
 <div class="form-container">
     <h2>Résultats de la prédiction</h2>
-    <p>Résultat de la prédiction : {{ resultat_type }}</p>
+    <p class="prediction">{{ resultat_type }}</p>
     {% if depart and arrivee %}
-        <p>Retard au départ : {{ depart }} minutes</p>
-        <p>Retard à l'arrivée : {{ arrivee }} minutes</p>
-    {% else %}
-        <p>Erreur lors de la récupération des données.</p>
+        <h3>Retard possible au départ</h3>
+        <p class="prediction">{{ depart }}</p>
+        <h3>Retard possible à l'arrivée</h3>
+        <p class="prediction">{{ arrivee }}</p>
     {% endif %}
-
+    <form action="{{ url_for('routes.accueil') }}" method="get">
+        <button type="submit">Retourner à l'accueil</button>
+    </form>
 </div>
