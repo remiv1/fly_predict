@@ -8,6 +8,7 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+
 - 🧪 Suite complète de tests unitaires pour les modules `functions/`
 - 🐧 Script bash `run_tests.sh` pour Linux/Unix/macOS
 - 🪟 Script PowerShell `run_tests.ps1` pour Windows  
@@ -19,20 +20,23 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - 🐳 Amélioration de la documentation Docker
 
 ### Modifié
+
 - 📋 Restructuration complète du README avec emojis et badges
 - 📁 Documentation de la structure réelle du projet
 - 🧪 Configuration des tests avec support multiplateforme
 - 📚 Documentation des APIs et du workflow Git
 
 ### Technique
+
 - ✅ Tests couvrant les modules : `functions_time_weather`, `functions_treatement`, `is_supported`
 - 🔍 Validation des formats de données CSV pour les aéroports
 - 🌐 Mocks pour les APIs externes (Lufthansa, OpenMeteo)
 - 📦 Gestion automatique des environnements virtuels Python
 
-## [0.1.0] - 2025-01-XX (Version initiale)
+## [0.1.0] - 2025-07-24 (Version initiale)
 
 ### Ajouté
+
 - 🚀 Structure initiale du projet
 - 📊 Modules de traitement des données (`functions/`)
 - 🌐 Interface Flask (`interface/`)
@@ -43,9 +47,10 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/lang/fr/).
 - 📋 Requirements et configuration de base
 
 ### Fonctionnalités principales
+
 - 📥 Téléchargement automatique des données Kaggle
 - 🧹 Nettoyage et transformation des datasets
-- 🌤️ Intégration API météo et Lufthansa
+- 🌤️ Intégration API météo(pour les altitudes) et Lufthansa
 - 🔮 Modèles de prédiction des retards
 - 🖥️ Interface web pour les prédictions
 - 📡 API REST pour l'intégration

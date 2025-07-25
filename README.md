@@ -22,7 +22,7 @@ Le système utilise des algorithmes de machine learning pour fournir des prédic
 
 ## 🏗️ Structure du projet
 
-```
+```text
 Mai25_bootcamp_de_airlines/
 ├── 📁 data/
 │   ├── raw/                    <- Données brutes originales (fichiers Parquet Kaggle)
@@ -83,6 +83,7 @@ Mai25_bootcamp_de_airlines/
 ## 🛠️ Technologies utilisées
 
 ### Backend & Infrastructure
+
 - **Langage :** Python 3.12+
 - **Framework Web :** Flask (Frontend) + FastAPI (Backend API)
 - **Base de données :** MariaDB
@@ -90,16 +91,19 @@ Mai25_bootcamp_de_airlines/
 - **CI/CD :** GitHub Actions
 
 ### Machine Learning
+
 - **Algorithmes :** RandomForestClassifier, HistGradientBoostingRegressor
 - **Librairies :** scikit-learn, pandas, numpy
 - **Traitement de données :** Apache Spark (pour les gros volumes)
 
 ### APIs et Services
+
 - **API Météo :** OpenMeteo
 - **API Aéroports :** Lufthansa Group API
 - **Gestion des logs :** Module logging personnalisé
 
 ### Frontend
+
 - **Templates :** Jinja2
 - **Styles :** CSS3, Bootstrap
 - **JavaScript :** Vanilla JS
@@ -127,12 +131,14 @@ swap=4GB
 ### 📥 Installation
 
 1. **Cloner le repository**
+
 ```bash
 git clone https://github.com/DataScientest-Studio/mai25_bootcamp_de_airlines.git
 cd mai25_bootcamp_de_airlines
 ```
 
 2. **Configurer les variables d'environnement**
+
 ```bash
 # Créer le fichier .env
 cp model-env.txt .env
@@ -145,6 +151,7 @@ cp model-env.txt .env
 ```
 
 3. **Lancer avec Docker**
+
 ```bash
 docker-compose up --build
 ```
@@ -152,11 +159,13 @@ docker-compose up --build
 ### 🔑 Configuration des APIs
 
 #### API Lufthansa
+
 1. Créer un compte sur [Lufthansa Developer Portal](https://developer.lufthansa.com/)
 2. Créer une application et récupérer les clés `API_KEY` et `API_SECRET`
 3. Ajouter ces clés dans le fichier `.env`
 
 #### API Kaggle (pour les données)
+
 1. Créer un compte sur [Kaggle](https://www.kaggle.com/)
 2. Aller dans Account → API → Create New API Token
 3. Ajouter `KAGGLE_API_USERNAME` et `KAGGLE_API_SECRET` dans `.env`
@@ -166,7 +175,8 @@ docker-compose up --build
 Le projet inclut une suite complète de tests unitaires pour assurer la qualité du code.
 
 ### Structure des tests
-```
+
+```text
 tests/
 ├── data/                      <- Fichiers CSV de test
 ├── test_functions_time_weather.py    <- Tests gestion temps/météo
@@ -179,6 +189,7 @@ tests/
 ### Exécution des tests
 
 #### Linux/Unix/macOS
+
 ```bash
 ./run_tests.sh                    # Tous les tests
 ./run_tests.sh -v test_module     # Test spécifique en mode verbose
@@ -186,18 +197,21 @@ tests/
 ```
 
 #### Windows
+
 ```powershell
 .\run_tests.ps1                   # Tous les tests
 .\run_tests.ps1 test_module       # Test spécifique
 ```
 
 #### Multiplateforme
+
 ```bash
 python tests/run_tests.py         # Tous les tests
 python -m unittest tests.test_functions_time_weather -v
 ```
 
 ### Couverture des tests
+
 - ✅ Fonctions de traitement des données
 - ✅ Gestion du temps et météo
 - ✅ APIs externes (avec mocks)
@@ -207,13 +221,15 @@ python -m unittest tests.test_functions_time_weather -v
 ## 🌐 Architecture du système
 
 ### Microservices
+
 1. **Frontend Flask** (`interface/`) - Interface utilisateur web
 2. **API Backend** (`routes/`) - API REST avec FastAPI
 3. **Traitement ML** (`src/`) - Pipeline de machine learning
 4. **Base de données** - MariaDB pour persistance
 
 ### Flux de données
-```
+
+```text
 Données Kaggle → functions/chargement → data/raw →
 functions/treatement → data/processed → src/models →
 API predictions → interface/templates → Utilisateur
@@ -222,21 +238,25 @@ API predictions → interface/templates → Utilisateur
 ## 📊 Pipeline Machine Learning
 
 ### 1. Collecte de données
+
 - **Source :** Kaggle datasets (données historiques de vols)
 - **APIs :** Lufthansa (aéroports), OpenMeteo (météo)
 - **Format :** Parquet pour les performances
 
 ### 2. Préprocessing
+
 - Nettoyage des données manquantes
 - Normalisation des codes aéroports (IATA)
 - Feature engineering (période jour, conditions météo)
 
 ### 3. Modèles
+
 - **Classification :** Retard oui/non
 - **Régression :** Durée du retard en minutes
 - **Validation croisée** et optimisation hyperparamètres
 
 ### 4. Déploiement
+
 - API REST pour prédictions temps réel
 - Interface web pour visualisation
 - Monitoring des performances
@@ -244,12 +264,14 @@ API predictions → interface/templates → Utilisateur
 ## 🐳 Déploiement Docker
 
 ### Services configurés
+
 - **app** - Application Flask frontend
 - **api** - API FastAPI backend  
 - **db** - Base de données MariaDB
 - **redis** - Cache (optionnel)
 
 ### Commandes utiles
+
 ```bash
 # Lancer en mode développement
 docker-compose up
@@ -270,12 +292,14 @@ docker-compose up --build
 ## 🔄 Workflow Git
 
 ### Branches
+
 - **`main`** - Version stable en production
 - **`last_sprint`** - Version de développement actuelle
 - **`feature/*`** - Nouvelles fonctionnalités
 - **`bugfix/*`** - Corrections de bugs
 
 ### Processus de développement
+
 1. Créer une branche depuis `last_sprint`
 2. Développer et tester localement
 3. Créer une Pull Request
@@ -285,6 +309,7 @@ docker-compose up --build
 ## 📁 Modules fonctionnels
 
 ### `functions/`
+
 - **`functions_chargement.py`** - Téléchargement automatisé des données Kaggle
 - **`functions_treatement.py`** - Nettoyage et transformation des datasets
 - **`functions_time_weather.py`** - Gestion des fuseaux horaires et météo
@@ -293,12 +318,14 @@ docker-compose up --build
 - **`is_supported.py`** - Validation des codes aéroports
 
 ### `interface/`
+
 - Interface web responsive avec Flask
 - Templates Jinja2 pour le rendu dynamique
 - Gestion des sessions utilisateur
 - Visualisations interactives des prédictions
 
 ### `routes/`
+
 - API REST avec FastAPI
 - Documentation automatique (Swagger)
 - Authentification JWT
@@ -307,6 +334,7 @@ docker-compose up --build
 ## 📝 Logging et monitoring
 
 ### Configuration des logs
+
 ```python
 # Utilisation du module logs/
 from logs import log
@@ -314,6 +342,7 @@ log("Message d'information", "data.log")
 ```
 
 ### Niveaux de logging
+
 - **INFO** - Opérations normales
 - **WARNING** - Situations inattendues
 - **ERROR** - Erreurs récupérables
@@ -322,12 +351,14 @@ log("Message d'information", "data.log")
 ## 🤝 Contributeurs
 
 ### Équipe Alumni DataScientest
+
 - **Namir CHELGHOUM** - Data Engineering & Pipeline ML
 - **Rémi VERSCHUUR** - Frontend (HTML/CSS/Flask) & Base de données (MariaDB)
 - **Romain FIOU** - Backend API & Déploiement Docker
 - **Samuel BABO** - Machine Learning & Analyse de données
 
 ### Encadrement
+
 - **Vincent V** - Mentor technique
 - **NicoTheDataSherpa** - Coach projet
 
@@ -345,5 +376,5 @@ Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de 
 
 <div align="center">
   <strong>🚀 DST Airlines - Prédictions de vols intelligentes</strong><br>
-  <em>Développé avec ❤️ par l'équipe DataScientest</em>
+  <em>Développé avec ❤️ par les élèves DataScientest</em>
 </div>

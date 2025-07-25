@@ -1,6 +1,7 @@
 from flask import Flask, g
 import os
 from database import Session
+from waitress import serve
 
 def register_blueprints():
     """
@@ -32,5 +33,5 @@ def teardown_db_session(exception: BaseException | None=None)-> None:
 
 if __name__ == "__main__":
     register_blueprints()
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    serve(app, host='0.0.0.0', port=5000)
 
