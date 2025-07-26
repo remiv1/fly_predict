@@ -18,3 +18,4 @@ DB_USER=api_user_airlines
 DB_PASSWORD=mdp_bdd_mysql
 DB_HOST=bdd-container
 DB_NAME=airlines
+DB_PORT=3306
