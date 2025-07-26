@@ -150,9 +150,9 @@ def get_airport_coordinates(airport_code, token):
     data = response.json()
     airport = data.get("AirportResource", {}).get("Airports", {}).get("Airport", {})
     
-    latitude = airport.get("Position", {}).get("Latitude")
-    longitude = airport.get("Position", {}).get("Longitude")
-    
+    latitude = airport.get("Position", {}).get("Coordinate", {}).get("Latitude")
+    longitude = airport.get("Position", {}).get("Coordinate", {}).get("Longitude")
+
     return latitude, longitude
 
 def calcul_distance(lat1, lon1, lat2, lon2):
