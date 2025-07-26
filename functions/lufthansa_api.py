@@ -6,7 +6,8 @@ from datetime import datetime, timedelta
 from dotenv import load_dotenv
 import time
 
-from get_lufthansa_airports import get_airport_coordinates, calcul_distance
+from functions.get_lufthansa_airports import get_airport_coordinates, calcul_distance
+#from functions.functions_database import flights_inject
 
 load_dotenv()
 
@@ -37,20 +38,27 @@ def get_flights_departing(airport_code, date, token):
     response.raise_for_status()
     return response.json()
 
-def extract_delayed_flights(data):
+def extract_delayed_flights(data, token):
     delayed = []
     flights = data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
 
     print(f"Nombre de vols récupérés : {len(flights)}")
     for flight in flights:
+        # Extrait de l'aéroport de départ
         dep = flight.get("Departure", {})
         sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
         act_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
         
+        # Extrait de l'aéroport d'arrivée
         arr = flight.get("Arrival", {})
         sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
         act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
         
+        lat_dep, long_dep = get_airport_coordinates(dep.get("AirportCode"), token)
+        lat_arr, long_arr = get_airport_coordinates(arr.get("AirportCode"), token)
+
+        print(lat_dep, long_dep, lat_arr, long_arr)
+
         flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime")
         flight_date = datetime.strptime(flight_date, "%Y-%m-%dT%H:%M")
         day = flight_date.strftime("%A")
@@ -65,11 +73,14 @@ def extract_delayed_flights(data):
                 "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
                 "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
                 "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                # "arrivee_prevue": sch_arr.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                # "depart": act_dep.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                # "arrivee": act_arr.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
+                "est_annule": 0,
+                "est_detourne": 0,
                 "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
                 "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
+                "id_meteo": 0,
+                "est_jumeau": 0,
+                "immat": "N/A",
+                "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),
                 "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
             })
     return delayed
@@ -77,6 +88,11 @@ def extract_delayed_flights(data):
 def save_to_csv(flights, filename):
     df = pd.DataFrame(flights)
     df.to_csv(filename, index=False)
+    print(f"{len(flights)} vols retardés enregistrés dans {filename}")
+    
+def save_to_parquet(flights, filename):
+    df = pd.DataFrame(flights)
+    df.to_parquet(filename, index=False)
     print(f"{len(flights)} vols retardés enregistrés dans {filename}")
 
 def main():
@@ -92,7 +108,7 @@ def main():
             print(f"Recherche des vols en retard pour {airport}...")
             try:
                 data = get_flights_departing(airport, date_str, token)
-                delayed_flights = extract_delayed_flights(data)
+                delayed_flights = extract_delayed_flights(data, token)
                 for flight in delayed_flights:
                     flight["Airport"] = airport
                 all_delayed_flights.extend(delayed_flights)
