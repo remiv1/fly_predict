@@ -1,4 +1,5 @@
 import requests
+from requests.auth import HTTPBasicAuth
 import os
 import pandas as pd
 import random
@@ -7,23 +8,31 @@ from dotenv import load_dotenv
 import time
 
 from functions.get_lufthansa_airports import get_airport_coordinates, calcul_distance
-#from functions.functions_database import flights_inject
+from functions.functions_database import flights_inject
 
 load_dotenv()
 
 CLIENT_ID = os.getenv("API_KEY")
 CLIENT_SECRET = os.getenv("API_SECRET")
 
+save_dir = "data/processed"
+
 def get_access_token():
     url = "https://api.lufthansa.com/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    data = {
-        "client_id": CLIENT_ID,
-        "client_secret": CLIENT_SECRET,
-        "grant_type": "client_credentials"
-    }
+    data = {"grant_type": "client_credentials"}
 
-    response = requests.post(url, headers=headers, data=data)
+    print("Authenticating with:", CLIENT_ID, CLIENT_SECRET[:4] + "***")
+    response = requests.post(
+        url,
+        headers=headers,
+        data=data,
+        auth=HTTPBasicAuth(CLIENT_ID, CLIENT_SECRET)
+    )
+
+    print("Status:", response.status_code)
+    print("Response:", response.text)
+
     response.raise_for_status()
     return response.json()["access_token"]
 
@@ -54,6 +63,7 @@ def extract_delayed_flights(data, token):
         sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
         act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
         
+        # Coordonnées des aéroports
         lat_dep, long_dep = get_airport_coordinates(dep.get("AirportCode"), token)
         lat_arr, long_arr = get_airport_coordinates(arr.get("AirportCode"), token)
 
@@ -61,24 +71,27 @@ def extract_delayed_flights(data, token):
 
         flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime")
         flight_date = datetime.strptime(flight_date, "%Y-%m-%dT%H:%M")
-        day = flight_date.strftime("%A")
+        day = flight_date.isoweekday()
                 
         if sch_arr and act_arr and sch_arr < act_arr:
             delayed.append({
                 "date": flight_date,
                 "jour_semaine": day,
-                "o": dep.get("AirportCode"),
-                "d": arr.get("AirportCode"),
-                "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M"),
-                "est_annule": 0,
-                "est_detourne": 0,
+                "origine": dep.get("AirportCode"),
+                "destination": arr.get("AirportCode"),
+                "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "temps_avant_decollage": (datetime.fromisoformat(act_dep) - datetime.fromisoformat(sch_dep)).seconds // 60,
+                "heure_decollage": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "temps_apres_aterrissage": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60,
+                "heure_aterrissage": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                "est_annule": False,
+                "est_detourne": False,
                 "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
                 "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
-                "id_meteo": 0,
-                "est_jumeau": 0,
+                "est_jumeau": False,
                 "immat": "N/A",
                 "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),
                 "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
@@ -86,16 +99,20 @@ def extract_delayed_flights(data, token):
     return delayed
 
 def save_to_csv(flights, filename):
+    if save_dir and not os.path.exists(save_dir):
+        os.makedirs(save_dir)
     df = pd.DataFrame(flights)
     df.to_csv(filename, index=False)
     print(f"{len(flights)} vols retardés enregistrés dans {filename}")
     
 def save_to_parquet(flights, filename):
+    if save_dir and not os.path.exists(save_dir):
+        os.makedirs(save_dir)
     df = pd.DataFrame(flights)
     df.to_parquet(filename, index=False)
     print(f"{len(flights)} vols retardés enregistrés dans {filename}")
 
-def main():
+def retrieve_delayed_flights():
     try:
         token = get_access_token()
         # Charger la liste des aéroports connus
@@ -103,22 +120,20 @@ def main():
         airport_codes = airports_df["AirportCode"].dropna().unique().tolist()
         date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%dT%H:00")
         all_delayed_flights = []
+        filename = f"{save_dir}/delayed_flights_LH_{date_str.replace(':', '-')}_processed.parquet"
         
         for airport in airport_codes:
             print(f"Recherche des vols en retard pour {airport}...")
             try:
                 data = get_flights_departing(airport, date_str, token)
                 delayed_flights = extract_delayed_flights(data, token)
-                for flight in delayed_flights:
-                    flight["Airport"] = airport
                 all_delayed_flights.extend(delayed_flights)
             except Exception as e:
                 print(f"Erreur pour {airport} :", e)
-            time.sleep(0.25)  # Pause de 250 ms pour respecter la limite de 5 requêtes/sec
-        # Sauvegarde dans un seul fichier CSV
-        save_to_csv(all_delayed_flights, f"delayed_flights_LH_{date_str.replace(":", "-")}.csv")
+            time.sleep(0.75)  # Pause de 750 ms pour respecter la limite de 5 requêtes/sec
+        # Sauvegarde dans un seul fichier parquet
+        save_to_parquet(all_delayed_flights, filename)
+        flights_inject(filename)
+
     except Exception as e:
         print("Erreur générale :", e)
-
-if __name__ == "__main__":
-    main()
