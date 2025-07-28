@@ -5,6 +5,7 @@ import pandas as pd
 import random
 from datetime import datetime, timedelta
 from dotenv import load_dotenv
+from logs import log
 import time
 
 from functions.get_lufthansa_airports import get_airport_coordinates, calcul_distance
@@ -17,12 +18,13 @@ CLIENT_SECRET = os.getenv("API_SECRET")
 
 save_dir = "data/processed"
 
+LUFTHANSA_LOG = "api_lufthansa.log"
+
 def get_access_token():
     url = "https://api.lufthansa.com/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     data = {"grant_type": "client_credentials"}
 
-    print("Authenticating with:", CLIENT_ID, CLIENT_SECRET[:4] + "***")
     response = requests.post(
         url,
         headers=headers,
@@ -30,8 +32,8 @@ def get_access_token():
         auth=HTTPBasicAuth(CLIENT_ID, CLIENT_SECRET)
     )
 
-    print("Status:", response.status_code)
-    print("Response:", response.text)
+    log(f"Lufthansa API responded with status: {response.status_code}", LUFTHANSA_LOG)
+    log(f"Lufthansa API response: {response.text}", LUFTHANSA_LOG)
 
     response.raise_for_status()
     return response.json()["access_token"]
@@ -51,7 +53,7 @@ def extract_delayed_flights(data, token):
     delayed = []
     flights = data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
 
-    print(f"Nombre de vols récupérés : {len(flights)}")
+    log(f"Nombre de vols récupérés : {len(flights)}", LUFTHANSA_LOG)
     for flight in flights:
         # Extrait de l'aéroport de départ
         dep = flight.get("Departure", {})
@@ -66,8 +68,6 @@ def extract_delayed_flights(data, token):
         # Coordonnées des aéroports
         lat_dep, long_dep = get_airport_coordinates(dep.get("AirportCode"), token)
         lat_arr, long_arr = get_airport_coordinates(arr.get("AirportCode"), token)
-
-        print(lat_dep, long_dep, lat_arr, long_arr)
 
         flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime")
         flight_date = datetime.strptime(flight_date, "%Y-%m-%dT%H:%M")
@@ -103,14 +103,14 @@ def save_to_csv(flights, filename):
         os.makedirs(save_dir)
     df = pd.DataFrame(flights)
     df.to_csv(filename, index=False)
-    print(f"{len(flights)} vols retardés enregistrés dans {filename}")
-    
+    log(f"{len(flights)} vols retardés enregistrés dans {filename}", LUFTHANSA_LOG)
+
 def save_to_parquet(flights, filename):
     if save_dir and not os.path.exists(save_dir):
         os.makedirs(save_dir)
     df = pd.DataFrame(flights)
     df.to_parquet(filename, index=False)
-    print(f"{len(flights)} vols retardés enregistrés dans {filename}")
+    log(f"{len(flights)} vols retardés enregistrés dans {filename}", LUFTHANSA_LOG)
 
 def retrieve_delayed_flights():
     try:
@@ -123,17 +123,17 @@ def retrieve_delayed_flights():
         filename = f"{save_dir}/delayed_flights_LH_{date_str.replace(':', '-')}_processed.parquet"
         
         for airport in airport_codes:
-            print(f"Recherche des vols en retard pour {airport}...")
+            log(f"Recherche des vols en retard pour {airport}...", LUFTHANSA_LOG)
             try:
                 data = get_flights_departing(airport, date_str, token)
                 delayed_flights = extract_delayed_flights(data, token)
                 all_delayed_flights.extend(delayed_flights)
             except Exception as e:
-                print(f"Erreur pour {airport} :", e)
+                log(f"Erreur pour {airport} : {e}", LUFTHANSA_LOG)
             time.sleep(0.75)  # Pause de 750 ms pour respecter la limite de 5 requêtes/sec
         # Sauvegarde dans un seul fichier parquet
         save_to_parquet(all_delayed_flights, filename)
         flights_inject(filename)
 
     except Exception as e:
-        print("Erreur générale :", e)
+        log(f"Erreur générale : {e}", LUFTHANSA_LOG)
