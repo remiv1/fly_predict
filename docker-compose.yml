@@ -52,6 +52,29 @@ services:
       - ./logs:/app/logs
     restart: always
 
+  log-container:
+    image: mongo:latest
+    container_name: log-container
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/app/logs
+    environment:
+      MONGO_USERNAME: ${MONGO_USERNAME}
+      MONGO_PWD: ${MONGO_PWD}
+      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      MONGO_DB: ${MONGO_DB}
+      MONGO_HOST: ${MONGO_HOST}
+      MONGO_PORT: ${MONGO_PORT}
+    healthcheck:
+      test: ["CMD", "mongo", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
 volumes:
   db_data:
+    driver: local
+  mongodb_data:
     driver: local

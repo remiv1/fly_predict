@@ -3,11 +3,13 @@ from models import User
 import hashlib
 from datetime import datetime
 from logs import log
+from logs.Logger import CustomLogger
 
 bp: Blueprint = Blueprint('routes', __name__)
 LOGIN = 'routes.login'
 ACCUEIL = 'routes.accueil'
 USE_LOG = 'use.log'
+lg: CustomLogger = CustomLogger()
 
 # route principale d'accueil
 @bp.route('/')
@@ -19,8 +21,10 @@ def accueil():
     '''
     # Si l'utilisateur est connecté, on affiche la page d'accueil avec son prénom et son nom
     if 'prenom' in session and 'nom' in session:
+        user_id = session['idsession']
         prenom = session['prenom']
         nom = session['nom']
+        lg.log_tracking(user_id=user_id, action="accueil")
         return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire")
     # Si l'utilisateur n'est pas connecté, on l'envoie sur la page de connexion
     else:
@@ -57,6 +61,7 @@ def login():
             session['idsession'] = f'{user.id}-{datetime.now().strftime("%Y%m%d%H%M%S")}'
             user.falseTest = 0
             g.db_session.commit()
+            lg.log_tracking(user_id=session['idsession'], action="connexion")
             log(f'Ustilisateur {user.id} connecté avec succès. Session ID: {session["idsession"]}', USE_LOG)
             return redirect(url_for(ACCUEIL, nom=user.Nom, prenom=user.Prenom))
 
@@ -64,10 +69,12 @@ def login():
         elif not user:
             # L'utilisateur n'existe pas
             log(f'Utilisateur {username} non trouvé.', USE_LOG)
+            lg.log_tracking(user_id=username, action='utilisateur_inexistant')
             mes = f'L\'utilisateur {username} n\'existe pas. Créez un compte.'
 
         # L'utilisateur existe mais le mot de passe est incorrect
         else:
+            lg.log_tracking(user_id=username, action='mot_de_passe_incorrect')
             log(f'Mot de passe incorrect pour l\'utilisateur {user.id}.', USE_LOG)
             # aucune tentative de connexion échouée précédemment
             if user.falseTest == '' or user.falseTest == 0:  # type: ignore

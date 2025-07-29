@@ -76,7 +76,7 @@ if steps_completed == 3:
         steps_completed = 4
         log("Étape 4 réalisée : Création d'un seul fichier de données avec tous les vols", STEPS_LOG)
     gc.collect()  # Collecte des objets non utilisés pour libérer de la mémoire
-'''
+
 # Suppression des fichiers de données brutes
 if steps_completed == 4:
     log("Suppression des fichiers de données brutes", STEPS_LOG)
@@ -87,4 +87,4 @@ if steps_completed == 4:
     steps_completed = 5
     log("Étape 5 réalisée : Suppression des fichiers de données brutes", STEPS_LOG)
     gc.collect()  # Collecte des objets non utilisés pour libérer de la mémoire
-'''
+

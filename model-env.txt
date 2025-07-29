@@ -20,3 +20,11 @@ DB_PASSWORD=mdp_bdd_mysql
 DB_HOST=bdd-container
 DB_NAME=airlines
 DB_PORT=3306
+
+# MongoDB pour les logs
+MONGO_USERNAME=log_user_db
+MONGO_PWD=log_mdp_user
+MONGO_ROOT_PASSWORD=log_mdp_root
+MONGO_DB=logDB
+MONGO_HOST=log-container
+MONGO_PORT=27017
