@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Integer, String, Date, Boolean, Float, SmallInteger, Time
+from sqlalchemy import Column, DateTime, Integer, String, Date, Boolean, Float, SmallInteger, Time, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 from datetime import time, date
@@ -101,22 +101,24 @@ class Airport(Base):
 
 class Departure():
     def __init__(self, origine: str, depart_prevu: time, depart: time | None = None,
-                 tps_avant_decollage: int | None = None, heure_decollage: time | None = None):
+                 tps_avant_decollage: int | None = None, heure_decollage: time | None = None, retard_depart: int | None = None):
         self.origine = origine
         self.depart_prevu = depart_prevu
         self.depart = depart
         self.tps_avant_decollage = tps_avant_decollage
         self.heure_decollage = heure_decollage
+        self.retard_depart = retard_depart
 
 
 class Arrival():
     def __init__(self, destination: str, arrivee_prevue: time, arrivee: time | None = None,
-                 tps_apres_aterrissage: int | None = None, heure_aterrissage: time | None = None):
+                 tps_apres_aterrissage: int | None = None, heure_aterrissage: time | None = None, retard_arrivee: int | None = None):
         self.destination = destination
         self.arrivee_prevue = arrivee_prevue
         self.arrivee = arrivee
         self.tps_apres_aterrissage = tps_apres_aterrissage
         self.heure_aterrissage = heure_aterrissage
+        self.retard_arrivee = retard_arrivee
 
 
 class Flight(Base):
@@ -149,8 +151,8 @@ class Flight(Base):
     jour_semaine = Column(SmallInteger(), nullable=False)
     est_annule = Column(Boolean(), nullable=False)
     est_detourne = Column(Boolean(), nullable=False)
-    origine = Column(String(3), nullable=False)
-    destination = Column(String(3), nullable=False)
+    origine = Column(String(3), ForeignKey('aeroports.iata'), nullable=False)
+    destination = Column(String(3), ForeignKey('aeroports.iata'), nullable=False)
     depart_prevu = Column(Time(), nullable=False)
     arrivee_prevue = Column(Time(), nullable=False)
     depart = Column(Time(), nullable=True)
@@ -165,6 +167,8 @@ class Flight(Base):
     heure_aterrissage = Column(Time(), nullable=True)
     est_jumeau = Column(Boolean(), default=False)
     id_meteo = Column(Integer(), nullable=True, default=0)
+    retard_depart = Column(Integer(), nullable=True, default=0)
+    retard_arrivee = Column(Integer(), nullable=True, default=0)
 
     def __init__(self, date_vol: date, depart: Departure, arrivee: Arrival, jour_semaine: int, id: int | None = None,
                  est_annule: bool = False, est_detourne: bool = False, distance: int = 0, immat: str = '',

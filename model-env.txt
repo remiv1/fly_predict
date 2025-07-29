@@ -14,6 +14,7 @@ KAGGLE_API_USERNAME=username
 KAGGLE_API_SECRET=secret_api_kaggle
 
 # Base de données
+DB_ROOT_PASSWORD=mdp_root
 DB_USER=api_user_airlines
 DB_PASSWORD=mdp_bdd_mysql
 DB_HOST=bdd-container

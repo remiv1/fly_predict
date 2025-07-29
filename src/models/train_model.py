@@ -31,7 +31,8 @@ def create_classification_model(
             class_weight='balanced_subsample',  # type: ignore
             max_depth=15,
             min_samples_leaf= 100,
-            random_state=42
+            random_state=42,
+            max_features='sqrt'
         )
 
         # Entraînement du modèle
