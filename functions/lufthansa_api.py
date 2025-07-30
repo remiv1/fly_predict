@@ -1,12 +1,15 @@
 import requests
 from requests.auth import HTTPBasicAuth
 import os
+from os.path import dirname, join as join_os, exists as exists_os, abspath, makedirs, walk 
 import pandas as pd
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from logs import log
 import time
+import data
+from typing import List, Dict, Any
 
 from functions.get_lufthansa_airports import get_airport_coordinates, calcul_distance
 from functions.functions_database import flights_inject
@@ -16,7 +19,7 @@ load_dotenv()
 CLIENT_ID = os.getenv("API_KEY")
 CLIENT_SECRET = os.getenv("API_SECRET")
 
-save_dir = "data/processed"
+SAVE_DIR = dirname(data.__file__) if hasattr(data, '__file__') else "data/processed"
 
 LUFTHANSA_LOG = "api_lufthansa.log"
 
@@ -49,7 +52,7 @@ def get_flights_departing(airport_code, date, token):
     response.raise_for_status()
     return response.json()
 
-def extract_delayed_flights(data, token):
+def extract_delayed_flights(data, token: str) -> List[Dict[str, Any]]:
     delayed = []
     flights = data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
 
@@ -99,15 +102,15 @@ def extract_delayed_flights(data, token):
     return delayed
 
 def save_to_csv(flights, filename):
-    if save_dir and not os.path.exists(save_dir):
-        os.makedirs(save_dir)
+    if SAVE_DIR and not os.path.exists(SAVE_DIR):
+        os.makedirs(SAVE_DIR)
     df = pd.DataFrame(flights)
     df.to_csv(filename, index=False)
     log(f"{len(flights)} vols retardés enregistrés dans {filename}", LUFTHANSA_LOG)
 
 def save_to_parquet(flights, filename):
-    if save_dir and not os.path.exists(save_dir):
-        os.makedirs(save_dir)
+    if SAVE_DIR and not os.path.exists(SAVE_DIR):
+        os.makedirs(SAVE_DIR)
     df = pd.DataFrame(flights)
     df.to_parquet(filename, index=False)
     log(f"{len(flights)} vols retardés enregistrés dans {filename}", LUFTHANSA_LOG)
@@ -116,13 +119,13 @@ def retrieve_delayed_flights():
     try:
         token = get_access_token()
         # Charger la liste des aéroports connus
-        airports_df = pd.read_csv("valid_lufthansa_airports_partial.csv")
-        airport_codes = airports_df["AirportCode"].dropna().unique().tolist()
-        date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%dT%H:00")
-        all_delayed_flights = []
-        filename = f"{save_dir}/delayed_flights_LH_{date_str.replace(':', '-')}_processed.parquet"
-        
-        for airport in airport_codes:
+        airports_df: pd.DataFrame = pd.read_csv("valid_lufthansa_airports_partial.csv") # type: ignore
+        airport_codes: List[str] = airports_df["AirportCode"].dropna().unique().tolist()    # type: ignore
+        date_str = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:00")
+        all_delayed_flights: List[Dict[str, Any]] = []
+        filename = f"{SAVE_DIR}/delayed_flights_LH_{date_str.replace(':', '-')}_processed.parquet"
+
+        for airport in airport_codes:   # type: ignore
             log(f"Recherche des vols en retard pour {airport}...", LUFTHANSA_LOG)
             try:
                 data = get_flights_departing(airport, date_str, token)
