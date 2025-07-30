@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import time
 import requests
 import os
 import pandas as pd
 import math
 from dotenv import load_dotenv
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple
 from logs import log
 
 load_dotenv()
@@ -15,13 +15,13 @@ CLIENT_ID = os.getenv("API_KEY")
 CLIENT_SECRET = os.getenv("API_SECRET")
 API_URL = os.getenv("API_URL")
 
-def get_access_token():
+def get_access_token() -> str:
     """
     Récupère un token d'accès OAuth2 pour l'API Lufthansa.
     """
     url = f"{API_URL}/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    data = {
+    data: Dict[str, Any] = {
         "client_id": CLIENT_ID,
         "client_secret": CLIENT_SECRET,
         "grant_type": "client_credentials"
@@ -30,7 +30,7 @@ def get_access_token():
     response.raise_for_status()
     return response.json()["access_token"]
 
-def get_all_airports(token, limit=100):
+def get_all_airports(token: str, limit: int = 100) -> List[Dict[str, Any]]:
     """
     Récupère tous les aéroports connus par Lufthansa via l'API, en paginant les résultats.
     Args:
@@ -44,7 +44,7 @@ def get_all_airports(token, limit=100):
         "Authorization": f"Bearer {token}",
         "Accept": "application/json"
     }
-    airports = []
+    airports: List[Dict[str, Any]] = []
     offset = 0
     while True:
         time.sleep(2)  # Respecter le quota de 1000 requêtes par heure
@@ -76,13 +76,8 @@ def save_airport_codes(airports: List[Dict[str, Any]], filename: str="lufthansa_
     df.to_csv(filename, index=False)
     print(f"{len(codes)} codes d'aéroports enregistrés dans {filename}")
 
-def save_airport_codes(codes, filename="valid_lufthansa_airports.csv"):
-    df = pd.DataFrame({"AirportCode": codes})
-    df.to_csv(filename, index=False)
-    print(f"{len(codes)} aéroports valides sauvegardés dans {filename}")
 
-
-def airport_is_supported(airport_code, token, date):
+def airport_is_supported(airport_code: str, token: str, date: Any) -> bool:
     url = f"{API_URL}/operations/flightstatus/departures/{airport_code}/{date}"
     headers = {
         "Authorization": f"Bearer {token}",
@@ -98,8 +93,8 @@ def airport_is_supported(airport_code, token, date):
     response.raise_for_status()
     return True
 
-def filter_supported_airports(token, airport_codes, date):
-    supported = []
+def filter_supported_airports(token: str, airport_codes: List[str], date: Any) -> List[str]:
+    supported: List[str] = []
     for i, code in enumerate(airport_codes):
         print(f"[{i+1}/{len(airport_codes)}] Test de {code}...", end=' ')
         try:
@@ -114,24 +109,22 @@ def filter_supported_airports(token, airport_codes, date):
     return supported
 
 
-def main():
+def main_airports_get() -> None:
     """
     Point d'entrée du script : authentification, récupération et sauvegarde des aéroports.
     """
     token = get_access_token()
-    # airports = get_all_airports(token)
-    # save_airport_codes(airports)
     
-    df = pd.read_csv("lufthansa_airports.csv")
-    airport_codes = df["AirportCode"].dropna().unique().tolist()
+    df: pd.DataFrame = pd.read_csv("lufthansa_airports.csv")  # type: ignore
+    airport_codes: List[str] = df["AirportCode"].dropna().unique().tolist() # type: ignore
 
     # Date utilisée pour le test (peu importe laquelle, tant qu’elle est valide)
-    date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
+    date_str = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
 
-    valid_codes = filter_supported_airports(token, airport_codes, date_str)
-    save_airport_codes(valid_codes)
+    valid_codes: List[str] = filter_supported_airports(token, airport_codes, date_str)  # type: ignore
+    save_airport_codes(valid_codes)  # type: ignore
 
-def get_airport_coordinates(airport_code, token):
+def get_airport_coordinates(airport_code: str, token: str) -> Tuple[float, float]:
     """
     Récupère les coordonnées géographiques d'un aéroport.
     Args:
@@ -155,20 +148,20 @@ def get_airport_coordinates(airport_code, token):
 
     return latitude, longitude
 
-def calcul_distance(lat1, lon1, lat2, lon2):
+def calcul_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """
     Calcule la distance entre deux points géographiques.
     """
-    RayonTerre = 6371  # Rayon de la Terre en km
+    RAYON_TERRE = 6371  # Rayon de la Terre en km
     
-    différence_lat = lat2 - lat1
-    différence_lon = lon2 - lon1
+    difference_lat = lat2 - lat1
+    difference_lon = lon2 - lon1
 
-    a = math.sin(différence_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(différence_lon / 2) ** 2
+    a = math.sin(difference_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(difference_lon / 2) ** 2
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     
-    distance = RayonTerre * c
+    distance = RAYON_TERRE * c
     return distance
 
 if __name__ == "__main__":
-    main()
+    main_airports_get()

@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi import BackgroundTasks, FastAPI
-from functions.functions_database import retrieve_delayed_flights
+from functions.lufthansa_api import retrieve_delayed_flights
 
 app = FastAPI(
     title="Big API",
@@ -8,14 +8,10 @@ app = FastAPI(
     version="0.1"
 )
 
-def write_notification(email: str, message=""): #Exemple de fonction de fond
+def write_notification(email: str, message: str = ""): #Exemple de fonction de fond
     with open("log.txt", mode="w") as email_file:
         content = f"notification for {email}: {message}"
         email_file.write(content)
-
-@app.get("/")
-async def root():
-    return {"message": "Hello world"}
 
 @app.post("/send-notification/{email}") #Exmeple d'enpoint de foonction de fond
 async def send_notification(email: str, background_tasks: BackgroundTasks):
