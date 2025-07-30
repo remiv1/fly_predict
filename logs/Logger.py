@@ -3,7 +3,7 @@ from pymongo import MongoClient
 from pymongo.database import Database
 from pymongo.collection import Collection
 import datetime
-from typing import Dict, Union, Any
+from typing import Dict, Union, Any, List
 import dotenv
 from os import getenv
 
@@ -47,36 +47,88 @@ class CustomLogger:
         self.logger.addHandler(alert_handler)
 
         # Connexion MongoDB pour le log de suivi
-        USERNAME = getenv('MONGO_USERNAME')
-        PWD = getenv('MONGO_PWD')
+        PWD = getenv('MONGO_INITDB_ROOT_PASSWORD')
         HOST = getenv('MONGO_HOST', 'log-container')
         MONGO_PORT = getenv('MONGO_PORT', '27017')
-        MONGO_DB = getenv('MONGO_DB', 'logDB')
-        MONGO_URI = f'mongodb://{USERNAME}:{PWD}@{HOST}:{MONGO_PORT}/{MONGO_DB}?authSource=admin'
+        MONGO_DB = getenv('MONGO_INITDB_DATABASE', 'logDB')
+        MONGO_URI = f'mongodb://log_user_db:{PWD}@{HOST}:{MONGO_PORT}/{MONGO_DB}?authSource=admin'
         self.mongo_client: MongoClient[Any] = MongoClient(MONGO_URI)  # type: ignore
         self.db: Database[Dict[str, Union[str, datetime.datetime]]] = self.mongo_client[MONGO_DB]
         self.tracking_collection: Collection[Dict[str, Union[str, datetime.datetime]]] = self.db["trackingLogs"]
 
     def log_debug(self, message: str):
+        '''
+        Enregistre un message de débogage dans les logs en console.
+        :param message: Message de débogage à enregistrer
+        :return: None
+        '''
         self.logger.debug(message)
 
     def log_info(self, message: str):
+        '''
+        Enregistre un message d'information dans les logs en fichier texte.
+        :param message: Message d'information à enregistrer
+        :return: None
+        '''
         self.logger.info(message)
 
     def log_warning(self, message: str):
+        '''
+        Enregistre un message d'avertissement dans les logs en fichier texte.
+        :param message: Message d'avertissement à enregistrer
+        :return: None
+        '''
         self.logger.warning(message)
 
     def log_critical(self, message: str):
+        '''
+        Enregistre un message critique dans les logs en fichier texte.
+        :param message: Message critique à enregistrer
+        :return: None
+        '''
         self.logger.critical(message)
 
     def log_alert(self, message: str):
-        # Optionnel : alerte = warning + traitement spécial
+        '''
+        Enregistre un message d'alerte dans les logs en fichier texte.
+        :param message: Message d'alerte à enregistrer
+        :return: None
+        '''
         self.logger.warning(message)
 
     def log_tracking(self, user_id: str, action: str):
+        '''
+        Enregistre un log de suivi utilisateur dans la base de données MongoDB.
+        :param user_id: Identifiant de l'utilisateur
+        :param action: Action effectuée par l'utilisateur
+        :return: None
+        '''
         log_entry: Dict[str, Union[str, datetime.datetime]] = {
             "user_id": user_id,
             "action": action,
             "timestamp": datetime.datetime.now()
         }
         self.tracking_collection.insert_one(log_entry)
+    
+    def get_tracking_logs(self, user_id: str | None = None,
+                          action: str | None = None, since: datetime.datetime | None = None,
+                          limit: int = 100) -> List[Dict[str, Union[str, datetime.datetime]]]:
+        '''
+        Récupère les logs de suivi en fonction des critères spécifiés.
+        :param user_id: Identifiant de l'utilisateur (optionnel)
+        :param action: Action effectuée par l'utilisateur (optionnel)
+        :param since: Date de début pour filtrer les logs (optionnel)
+        :param limit: Nombre maximum de logs à retourner (par défaut 100)
+        :return: Liste de logs de suivi correspondant aux critères
+        '''
+        query: Dict[str, Any] = {}
+
+        if user_id:
+            query["user_id"] = user_id
+        if action:
+            query["action"] = action
+        if since:
+            query["timestamp"] = {"$gte": since}
+
+        cursor = self.tracking_collection.find(query).sort("timestamp", -1).limit(limit)
+        return list(cursor)
