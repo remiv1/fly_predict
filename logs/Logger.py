@@ -110,6 +110,46 @@ class CustomLogger:
         }
         self.tracking_collection.insert_one(log_entry)
     
+    def get_summary_logs(self) -> List[Dict[str, Any]]:
+        '''
+        Récupère un résumé des logs de suivi groupés par jour.
+        :return: Liste de dictionnaires avec la date et le nombre d'actions
+        '''
+        pipeline = [
+            {
+                "$group": {
+                    "_id": {
+                        "$dateToString": { "format": "%Y-%m-%d", "date": "$timestamp" }
+                    },
+                    "count": { "$sum": 1 }
+                }
+            },
+            {
+                "$sort": { "_id": 1 }
+            }
+        ]
+        return list(self.tracking_collection.aggregate(pipeline))
+    
+    def add_sample_data(self):
+        '''
+        Ajoute des données d'exemple pour tester le tableau de bord.
+        '''
+        import random
+        from datetime import timedelta
+        
+        sample_data = []
+        for i in range(10):
+            date = datetime.datetime.now() - timedelta(days=i)
+            for j in range(random.randint(1, 10)):
+                sample_data.append({
+                    "user_id": f"user_{random.randint(1, 5)}",
+                    "action": random.choice(["connexion", "deconnexion", "prediction", "consultation"]),
+                    "timestamp": date - timedelta(hours=random.randint(0, 23), minutes=random.randint(0, 59))
+                })
+        
+        if sample_data:
+            self.tracking_collection.insert_many(sample_data)
+    
     def get_tracking_logs(self, user_id: str | None = None,
                           action: str | None = None, since: datetime.datetime | None = None,
                           limit: int = 100) -> List[Dict[str, Union[str, datetime.datetime]]]:
