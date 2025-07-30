@@ -59,7 +59,7 @@ services:
   log-container:
     build:
       context: .
-      dockerfile: mongo/Dockerfile.log
+      dockerfile: mongo/Dockerfile.mongo
     container_name: log-container
     restart: always
     ports:

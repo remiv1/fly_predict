@@ -24,8 +24,13 @@ def accueil():
         user_id = session['identifiant']
         prenom = session['prenom']
         nom = session['nom']
-        lg.log_tracking(user_id=user_id, action="accueil")
-        return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire")
+        if session['identifiant'] == 'remiv1':
+            type_session = 'admin'
+            lg.log_tracking(user_id=user_id, action="accueil_admin")
+        else:
+            type_session = 'user'
+            lg.log_tracking(user_id=user_id, action="accueil")
+        return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire", type_session=type_session)
     # Si l'utilisateur n'est pas connecté, on l'envoie sur la page de connexion
     else:
         # Si l'utilisateur n'est pas connecté, on envoie sur la page de connexion

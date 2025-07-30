@@ -1,0 +1,39 @@
+<div>
+    {% if context == 'users' %}
+        <h2>Liste des utilisateurs</h2>
+        {% include 'users.html' %}
+    {% elif context == 'dashboard' %}
+        <h2>Tableau de bord</h2>
+        <p>Contenu du tableau de bord à venir.</p>
+    {% else %}
+        <div class="form-container ">
+            <h2>Bienvenue dans l'interface administrateur</h2>
+            <p>Utilisez le menu pour naviguer entre les différentes sections.</p>
+            <div class="row">
+                <div class="col-lg-3 col-md-4 col-sm-6 col-12 mb-4">
+                    <div class="rectangle card-environnement">
+                        <h2 class="card-text">Bienvenue</h2>
+                    </div> <!-- rectangle -->
+                </div> <!-- col -->
+                <div class="col-lg-3 col-md-4 col-sm-6 col-12 mb-4">
+                    <div class="rectangle card-environnement">
+                        <h2 class="card-title">Utilisateurs</h2>
+                        <p class="card-text">Gestion des utilisateurs du site</p>
+                        <div class="button-container">
+                            <a class="button" id="users_button" href="{{ url_for('bp_board.get_users') }}">Accéder</a>
+                        </div> <!-- button-container -->
+                    </div> <!-- rectangle -->
+                </div> <!-- col -->
+                <div class="col-lg-3 col-md-4 col-sm-6 col-12 mb-4">
+                    <div class="rectangle card-environnement">
+                        <h2 class="card-title">Tableau de bord</h2>
+                        <p class="card-text">Statistiques et analyses</p>
+                        <div class="button-container">
+                            <a class="button" id="dashboard_button" href="{{ url_for('bp_board.dashboard') }}">Accéder</a>
+                        </div> <!-- button-container -->
+                    </div> <!-- rectangle -->
+                </div> <!-- col -->
+            </div> <!-- row -->
+        </div>
+    {% endif %}
+</div>
