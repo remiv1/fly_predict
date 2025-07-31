@@ -3,15 +3,10 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.engine.url import URL
 from src.db_models import Base
 from logs import log
-from os.path import dirname, join as join_os, exists as exists_os, abspath
+from os.path import exists as exists_os
 from os import getenv
 from dotenv import load_dotenv
-
-# Gestion des logs
-CONFIG_LOG = 'config.log'
-
-# Création du chemin absolu du fichier .env
-ENV_PATH = join_os(abspath(join_os(dirname(__file__), '..')), '.env')
+from constantes import CONFIG_LOG, ENV_PATH
 
 # Injection des variables d'environnement depuis le fichier .env
 def verify_env() -> bool:

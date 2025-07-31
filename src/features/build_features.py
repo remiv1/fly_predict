@@ -6,14 +6,13 @@ from sklearn.model_selection import train_test_split    # type: ignore[import]
 from typing import Tuple, Any
 from functions.functions_time_weather import periode_jour, time_to_float
 from logs import log
+from typing import Any, Tuple
 import pandas as pd
 import numpy as np
-import data
 from datetime import date
+import secrets
+from src import COL_HEURES, FEAT_LOG
 
-DATA_FILE = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
-COL_HEURES = ['depart', 'arrivee', 'depart_prevu', 'arrivee_prevue', 'heure_decollage', 'heure_aterrissage']
-FEAT_LOG = 'features.log'
 
 def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     '''
@@ -26,7 +25,7 @@ def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     '''
     try:
         # Chargement des données
-        random_seed = np.random.Generator(np.random.PCG64(0)).integers(0, 100000)
+        random_seed = secrets.randbelow(100000)
         df: pd.DataFrame = pd.read_parquet(data_file, engine='pyarrow').sample(frac=0.20, random_state=random_seed)  # type: ignore
 
         # Gestion des données horaires

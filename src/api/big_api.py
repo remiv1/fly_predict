@@ -5,16 +5,16 @@ from typing import Dict, Any
 
 app = FastAPI(
     title="Big API",
-    description="API responsable de des discutions Small API <> Base de données pour le projet Datascientest DE mai25 airlines",
-    version="0.1"
+    description="API pour la gestion du programme de fond",
+    version="1.0"
 )
 
-def write_notification(email: str, message: str = ""): #Exemple de fonction de fond
+def write_notification(email: str, message: str = ""):
     with open("log.txt", mode="w") as email_file:
         content = f"notification for {email}: {message}"
         email_file.write(content)
 
-@app.post("/send-notification/{email}") #Exmeple d'enpoint de foonction de fond
+@app.post("/send-notification/{email}") #Exemple d'enpoint de fonction de fond
 async def send_notification(email: str, background_tasks: BackgroundTasks):
     background_tasks.add_task(write_notification, email, message="some notification")
     return {"message": "Notification sent in the background"}

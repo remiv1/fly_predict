@@ -2,16 +2,13 @@ import pandas as pd
 from logs import log
 from src.db_config import Session
 from src.db_models import Airport, Flight, Departure, Arrival
-from typing import Iterator, TypeVar, List
+from typing import Iterator, List
+from functions import T, DB_LOG, BATCH_SIZE_INJECT
 
 local_session = Session()
 
-T = TypeVar('T')
 
-DB_LOG = "database.log"
-
-
-def batches_generator(data_list: List[T], batch_size: int = 5000) -> Iterator[List[T]]:
+def batches_generator(data_list: List[T], batch_size: int = BATCH_SIZE_INJECT) -> Iterator[List[T]]:
     for i in range(0, len(data_list), batch_size):
         yield data_list[i:i + batch_size]
 
@@ -54,9 +51,6 @@ def flights_inject(parquet_file: str, initial: bool = True) -> list[bool]:
     Fonction pour injecter les données des vols dans la base de données.
     Elle lit un fichier parquet contenant les informations des vols et les insère dans la table 'vols'.
     """
-    # Définition de la taille des lots pour l'insertion
-    BATCH_SIZE = 5000
-
     # Chargement des données
     log(f'Chargement des données depuis {parquet_file}', DB_LOG)
     df = pd.read_parquet(parquet_file)
@@ -83,10 +77,10 @@ def flights_inject(parquet_file: str, initial: bool = True) -> list[bool]:
     arrivals_data = df_arrival.to_dict(orient='records')  # type: ignore
     zipped_datas = zip(flights_data, departures_data, arrivals_data)
     return_value: list[bool] = []
-    log(f'Création des objets de vol, départ et arrivée par batchs de {BATCH_SIZE}', DB_LOG)
+    log(f'Création des objets de vol, départ et arrivée par batchs de {BATCH_SIZE_INJECT}', DB_LOG)
 
     # Création d'objets par batches à partir des dictionnaires
-    for i, batch in enumerate(batches_generator(list(zipped_datas), BATCH_SIZE)):   # type: ignore
+    for i, batch in enumerate(batches_generator(list(zipped_datas), BATCH_SIZE_INJECT)):   # type: ignore
         # Création des objets à partir des dictionnaires
         flights_objects = [     # type: ignore
             Flight(     # type: ignore
@@ -107,6 +101,6 @@ def flights_inject(parquet_file: str, initial: bool = True) -> list[bool]:
         finally:
             local_session.close()
     log(f"{len(return_value)} batches de vols insérés dans la base de données.", DB_LOG)
-    log(f"Nombre total de vols insérés : {sum(return_value) * BATCH_SIZE}", DB_LOG)
+    log(f"Nombre total de vols insérés : {sum(return_value) * BATCH_SIZE_INJECT}", DB_LOG)
 
     return return_value

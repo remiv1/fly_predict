@@ -38,7 +38,7 @@ def initialize_data():
     log("Initialisation des données...", EP_LOG)
     try:
         # L'import devrait maintenant fonctionner car la config est déjà chargée
-        from src import data
+        from src import data    # type: ignore
         log("Module 'data' initialisé avec succès.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors de l'initialisation des données : {e}", EP_LOG)
@@ -50,7 +50,7 @@ def initialize_models():
     """Initialise les modèles de base de données."""
     log("Initialisation des modèles...", EP_LOG)
     try:
-        from src import models
+        from src import models  # type: ignore
         log("Module 'models' initialisé avec succès.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors de l'initialisation des modèles : {e}", EP_LOG)

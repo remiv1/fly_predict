@@ -4,7 +4,6 @@ import os
 from os.path import dirname, join as join_os, exists as exists_os
 import pandas as pd
 from datetime import datetime, timedelta, timezone, time as datetime_time
-from dotenv import load_dotenv
 from logs import log
 import time
 import data
@@ -12,14 +11,8 @@ from typing import List, Dict, Any, Tuple
 from functions.get_lufthansa_airports import calcul_distance
 from functions.functions_database import flights_inject
 from functions.functions_treatement import process_flight_dataframe
+from functions import BASE_API_URL, CLIENT_ID, CLIENT_SECRET, LUFTHANSA_LOG, SAVE_DIR
 
-load_dotenv()
-
-CLIENT_ID: str = os.getenv("API_KEY", "LH_API_KEY")
-CLIENT_SECRET: str = os.getenv("API_SECRET", "LH_API_SECRET")
-BASE_API_URL: str = os.getenv('API_URL', 'https://api.lufthansa.com/v1')
-SAVE_DIR: str = dirname(data.__file__) if hasattr(data, '__file__') else "data"
-LUFTHANSA_LOG = "api_lufthansa.log"
 
 def get_access_token():
     '''Récupère le token d'accès pour l'API Lufthansa'''

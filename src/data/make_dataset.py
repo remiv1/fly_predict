@@ -5,12 +5,11 @@ from typing import List
 from logs import log
 import data
 import gc
+from src import STEPS_LOG, TEXT_FILE_STEPS
 
-STEPS_LOG = 'steps.log'
 
 # Vérification des étapes déjà réalisées
 log("Vérification des étapes déjà réalisées", STEPS_LOG)
-TEXT_FILE_STEPS = join_os(dirname(data.__file__), 'steps_completed.txt')
 
 # Création d'un fichier texte avec un nombre (0 lors de la première exécution)
 if not exists(TEXT_FILE_STEPS):

@@ -1,26 +1,18 @@
-import time
 from datetime import datetime
 import requests
-import os
 import pandas as pd
 import math
-from dotenv import load_dotenv
 from typing import List, Dict, Any, Tuple
 from logs import log
 from os.path import join as join_os, dirname
+from functions import LOG_LUFTHANSA, CLIENT_ID, CLIENT_SECRET, BASE_API_URL
 
-load_dotenv()
-
-LOG_LUFTHANSA = "lufthansa.log"
-CLIENT_ID = os.getenv("API_KEY")
-CLIENT_SECRET = os.getenv("API_SECRET")
-API_URL = os.getenv("API_URL")
 
 def get_access_token() -> str:
     """
     Récupère un token d'accès OAuth2 pour l'API Lufthansa.
     """
-    url = f"{API_URL}/v1/oauth/token"
+    url = f"{BASE_API_URL}/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
     data: Dict[str, Any] = {
         "client_id": CLIENT_ID,
@@ -41,7 +33,7 @@ def get_all_airports(token: str, limit: int = 100) -> Tuple[List[Dict[str, Any]]
         list: Liste représentant les aéroports.
     """
     log("Récupération des aéroports Lufthansa...", LOG_LUFTHANSA)
-    url = f"{API_URL}/references/airports"
+    url = f"{BASE_API_URL}/references/airports"
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json"

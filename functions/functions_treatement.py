@@ -7,14 +7,10 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
 from os import makedirs, listdir, remove as remove_file
 from os.path import abspath, dirname, join as join_os, exists as exists_os, basename
-from functions import functions_lufthansa as f_l
-from functions import functions_chargement as f_c
+from functions import functions_lufthansa as f_l, functions_chargement as f_c, DATA_LOG, AIRPORT_FILE
 from functions.functions_time_weather import int_to_time, time_to_string
 from typing import Any, Tuple, List
 from logs import log
-
-DATA_LOG = 'data.log'
-AIRPORT_FILE = 'airports.parquet'
 
 
 # Fonction de traitement d'un fichier d'aeroports (csv)

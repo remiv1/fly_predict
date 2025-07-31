@@ -1,6 +1,5 @@
 from os import listdir, getenv
 import re
-import joblib
 import pandas as pd
 from datetime import datetime
 from models import Vol
@@ -250,7 +249,7 @@ def predict():
                 return render_template('accueil.html', contenu_en_cours='resultats', resultat_type='annule')
             case 'detourne':
                 return render_template('accueil.html', contenu_en_cours='resultats', resultat_type='detourne')
-            case _:
+            case _: # type: ignore
                 regress_prediction: Response = get_regress_prediction(vol_features)
                 log(f'Prédiction de classification : {class_prediction}\nuser_session : {session["idsession"]}', USE_LOG)
                 log(f'Prédiction de régression : {regress_prediction.json}\nuser_session : {session["idsession"]}', USE_LOG)

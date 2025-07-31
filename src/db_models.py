@@ -3,10 +3,7 @@ from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.sql import func
 from datetime import time, date
 
-DB_LOG = 'database.log'
-
 Base = declarative_base()
-
 
 class User(Base):
     '''

@@ -2,12 +2,12 @@ FROM python:3.10-bookworm
 
 WORKDIR /app
 
-COPY ./interface /app
-COPY ./interface/templates /app/templates
-COPY ./interface/static /app/static
-COPY .env /app/.env
-COPY requirements-app.txt /app/requirements.txt
-COPY ./logs /app/logs
+COPY ./interface /interface
+COPY ./interface/templates /interface/templates
+COPY ./interface/static /interface/static
+COPY .env /interface/.env
+COPY requirements-app.txt /interface/requirements.txt
+COPY ./logs /interface/logs
 
 RUN pip install -r requirements.txt
 

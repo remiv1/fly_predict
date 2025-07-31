@@ -12,4 +12,4 @@ else:
     with open(join_os(data_dir, '__init__.py'), 'a') as f:
         f.write('# Dossier de donnees pour le projet Airlines\n')
 
-from src.data import make_dataset
+from src.data import make_dataset   # type: ignore

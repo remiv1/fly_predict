@@ -16,7 +16,7 @@ def get_access_token():
     """
     url = "https://api.lufthansa.com/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    data = {
+    data: Dict[str, Any] = {
         "client_id": CLIENT_ID,
         "client_secret": CLIENT_SECRET,
         "grant_type": "client_credentials"

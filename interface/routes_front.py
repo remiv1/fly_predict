@@ -3,11 +3,9 @@ from models import User
 import hashlib
 from datetime import datetime
 from logs import log
+from interface import LOGIN, ACCUEIL, USE_LOG
 
 bp: Blueprint = Blueprint('routes', __name__)
-LOGIN = 'routes.login'
-ACCUEIL = 'routes.accueil'
-USE_LOG = 'use.log'
 
 # route principale d'accueil
 @bp.route('/')

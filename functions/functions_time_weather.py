@@ -7,8 +7,7 @@ from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
 from logs import log
-
-DATA_LOG = 'data.log'
+from functions import DATA_LOG
 
 
 def convert_timedelta(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
@@ -152,7 +151,7 @@ def get_altitude(latitude: float, longitude: float) -> float:
         raise ValueError(f"Error fetching elevation data: {response.status_code} - {response.text}")
 
 
-def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:
+def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:   # type: ignore
     '''
     Récupère les données météorologiques pour une localisation donnée à une heure et une date spécifique.
 

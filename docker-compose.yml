@@ -49,9 +49,9 @@ services:
       bdd-container:
         condition: service_healthy
     volumes:
-      - ./src/models:/app/src/models
-      - ./src/features:/app/src/features
-      - ./logs:/app/logs
+      - ./src/models:/interface/src/models
+      - ./src/features:/interface/src/features
+      - ./logs:/interface/logs
     restart: always
 
 volumes:

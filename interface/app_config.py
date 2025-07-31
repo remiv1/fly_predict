@@ -1,9 +1,7 @@
-from os.path import dirname, join as join_os, exists as exists_os
+from os.path import exists as exists_os
 from os import getenv
 from dotenv import load_dotenv
-
-# Création du chemin absolu du fichier .env
-ENV_PATH = join_os(dirname(__file__), '.env')
+from interface import ENV_PATH
 
 # Injection des variables d'environnement depuis le fichier .env
 def verify_env() -> bool:
