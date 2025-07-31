@@ -107,10 +107,16 @@ def save_airport_codes(airports: List[Dict[str, Any]],
     """
     import data
     filename: str = join_os(dirname(data.__file__), 'processed', filename)
-    codes = [a.get("AirportCode") for a in airports if a.get("AirportCode")]
-    latitudes = [a.get("latitude") for a in airports if a.get("latitude")]
-    longitudes = [a.get("longitude") for a in airports if a.get("longitude")]
-    df = pd.DataFrame({"AirportCode": codes, "Latitude": latitudes, "Longitude": longitudes})
+    codes = [a.get("AirportCode") for a in airports]
+    latitudes = [a.get("latitude") for a in airports]
+    longitudes = [a.get("longitude") for a in airports]
+    df = pd.DataFrame({
+        "AirportCode": codes,
+        "Latitude": latitudes,
+        "Longitude": longitudes
+    })
+
+    # Enregistrement du fichier CSV
     df.to_csv(filename, index=False)
     print(f"{len(codes)} codes d'aéroports enregistrés dans {filename}")
 
