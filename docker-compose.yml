@@ -54,6 +54,18 @@ services:
       - ./src/models:/app/src/models
       - ./src/features:/app/src/features
       - ./logs:/app/logs
+      # Si Windows
+      - //var/run/docker.sock:/var/run/docker.sock
+      # Si Mac, Linux, WSL2, Docker Desktop
+      # - /var/run/docker.sock:/var/run/docker.sock
+      # Si la première solution Windows ne fonctionne pas
+      # - type: npipe
+      #   source: \\.pipe\docker_engine
+      #   target: \\.pipe\docker_engine
+    # Troisième solution pour Docker Desktop (Windows)
+    # environment:
+      # - DOCKER_HOST: tcp://host.docker.internal:2375
+      # - DOCKER_TLS_VERIFY=1
     restart: always
 
   log-container:
