@@ -41,7 +41,7 @@ def get_access_token():
     response.raise_for_status()
     return response.json()["access_token"]
 
-def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str, Any]:
+def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str, Any] | List[Dict[str, Any]]:
     """Récupère les vols partant d'un aéroport donné pour une date spécifique."""
     url = f"{BASE_API_URL}/operations/flightstatus/departures/{airport_code}/{date}"
     headers = {
@@ -53,57 +53,67 @@ def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str,
     response.raise_for_status()
     return response.json()
 
-def extract_flights(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+def extract_flights(data: Dict[str, Any] | List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Extrait les informations des vols à partir des données récupérées."""
     flights_list: List[Dict[str, Any]] = []
-    flights = data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
     df_airports = pd.read_csv(join_os(dirname(data.__file__), 'processed', 'valid_lufthansa_airports_partial.csv'))  # type: ignore
+    if isinstance(data, dict):
+        data = [data]  # Convertit en liste si c'est un dictionnaire
+    
+    for d in data:
+        flights = d.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
+        log(f"Nombre de vols récupérés : {len(flights)}", LUFTHANSA_LOG)
 
-    log(f"Nombre de vols récupérés : {len(flights)}", LUFTHANSA_LOG)
-    for flight in flights:
-        # Extrait de l'aéroport de départ
-        dep = flight.get("Departure", {})
-        sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
-        act_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
-        
-        # Extrait de l'aéroport d'arrivée
-        arr = flight.get("Arrival", {})
-        sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
-        act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
-        
-        # Coordonnées des aéroports
-        lat_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Latitude"].values[0]   # type: ignore
-        long_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Longitude"].values[0]  # type: ignore
-        lat_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Latitude"].values[0]   # type: ignore
-        long_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Longitude"].values[0]  # type: ignore
+        for flight in flights:
+            # Extrait de l'aéroport de départ
+            dep = flight.get("Departure", {})
+            sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
+            sch_dep = sch_dep.time()
+            act_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
+            act_dep = act_dep.time()
+            log(f'traitement : depart prévu {sch_dep}, départ réel {act_dep}', LUFTHANSA_LOG)
 
-        flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime")
-        flight_date = datetime.strptime(flight_date, "%Y-%m-%dT%H:%M")
-        day = flight_date.isoweekday()
-                
-        if (sch_arr and act_arr) and (sch_arr < act_arr):
-            flights_list.append({
-                "date": flight_date,
-                "jour_semaine": day,
-                "origine": dep.get("AirportCode"),
-                "destination": arr.get("AirportCode"),
-                "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "tps_avant_decollage": (datetime.fromisoformat(act_dep) - datetime.fromisoformat(sch_dep)).seconds // 60,
-                "heure_decollage": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "tps_apres_aterrissage": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60,
-                "heure_aterrissage": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                "est_annule": True if flight.get("FlightStatus").get("Code") == "CD" else False,
-                "est_detourne": True if flight.get("FlightStatus").get("Code") == "RT" else False,
-                "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
-                "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
-                "est_jumeau": False,
-                "immat": "N/A",
-                "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),  # type: ignore
-                "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
-            })
+            # Extrait de l'aéroport d'arrivée
+            arr = flight.get("Arrival", {})
+            sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
+            sch_arr = sch_arr.time()
+            act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
+            act_arr = act_arr.time()
+            log(f'traitement : arrivée prévue {sch_arr}, arrivée réelle {act_arr}', LUFTHANSA_LOG)
+            
+            # Coordonnées des aéroports
+            lat_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Latitude"].values[0]   # type: ignore
+            long_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Longitude"].values[0]  # type: ignore
+            lat_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Latitude"].values[0]   # type: ignore
+            long_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Longitude"].values[0]  # type: ignore
+            log(f'traitement : latitudes et longitudes départ {lat_dep}, {long_dep} arrivée {lat_arr}, {long_arr}', LUFTHANSA_LOG)
+
+            flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime").date().strptime("%Y-%m-%d")
+            day = flight_date.isoweekday()
+                    
+            if sch_arr and act_arr:
+                flights_list.append({
+                    "date_vol": flight_date,
+                    "jour_semaine": day,
+                    "est_annule": True if flight.get("FlightStatus").get("Code") == "CD" else False,
+                    "est_detourne": True if flight.get("FlightStatus").get("Code") == "RT" else False,
+                    "origine": dep.get("AirportCode"),
+                    "destination": arr.get("AirportCode"),
+                    "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),  # type: ignore
+                    "immat": flight.get("Equipment", {}).get("AircraftRegistration"),
+                    "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
+                    "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
+                    "tps_avant_decollage": (datetime.fromisoformat(act_dep) - datetime.fromisoformat(sch_dep)).seconds // 60,
+                    "tps_apres_aterrissage": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60,
+                    "heure_decollage": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "heure_aterrissage": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
+                    "est_jumeau": False,
+                    "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
+                })
     return flights_list
 
 def save_to_csv(flights: List[Dict[str, Any]], filename: str) -> None:
@@ -174,11 +184,12 @@ def retrieve_flights() -> None:
         # Boucle de récupération des vols pour chaque aéroport
         requests_per_second = 0
         initial_time_seconds = datetime.now()
-        for airport in airport_codes:   # type: ignore
+        for i, airport in enumerate(airport_codes):   # type: ignore
             requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour = \
                 limits_respect(requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour)    # type: ignore
             try:
                 data = get_flights_departing(airport, date_str, token)  # type: ignore
+                log(f"Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
                 requests_per_hour += 1
                 requests_per_second += 1
                 flights = extract_flights(data)
