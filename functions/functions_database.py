@@ -62,9 +62,6 @@ def flights_inject(parquet_file: str) -> list[bool]:
     df = pd.read_parquet(parquet_file)
     df['id_meteo'] = 0
 
-    # Récupérations des seules colonnes de vol
-    df = df.iloc[:, list(range(18)) + [-2, -1]].copy()
-
     # Sélection des colonnes pertinentes pour les départs, arrivées et vols
     df_departure = df[['origine', 'depart_prevu', 'depart',
                        'tps_avant_decollage', 'heure_decollage']].copy()  # Sélection des colonnes pertinentes pour les départs

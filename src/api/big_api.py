@@ -24,6 +24,6 @@ async def inject_lufthansa_flights() -> Dict[str, Any]:
     
     result = retrieve_flights()
     if not result:
-        return {"success": False, "details": "No flights retrieved or an error occurred."}
+        return {"success": result, "details": "No flights retrieved or an error occurred."}
     else:
-        return {"success": all(result), "details": result}
+        return {"success": result, "details": result}

@@ -3,7 +3,7 @@ from requests.auth import HTTPBasicAuth
 import os
 from os.path import dirname, join as join_os, exists as exists_os
 import pandas as pd
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, time as datetime_time
 from dotenv import load_dotenv
 from logs import log
 import time
@@ -41,7 +41,7 @@ def get_access_token():
     response.raise_for_status()
     return response.json()["access_token"]
 
-def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str, Any] | List[Dict[str, Any]]:
+def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str, Any]:
     """Récupère les vols partant d'un aéroport donné pour une date spécifique."""
     url = f"{BASE_API_URL}/operations/flightstatus/departures/{airport_code}/{date}"
     headers = {
@@ -53,67 +53,70 @@ def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str,
     response.raise_for_status()
     return response.json()
 
-def extract_flights(data: Dict[str, Any] | List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def extract_flights(flights_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Extrait les informations des vols à partir des données récupérées."""
     flights_list: List[Dict[str, Any]] = []
     df_airports = pd.read_csv(join_os(dirname(data.__file__), 'processed', 'valid_lufthansa_airports_partial.csv'))  # type: ignore
-    if isinstance(data, dict):
-        data = [data]  # Convertit en liste si c'est un dictionnaire
+    log(f"Extract_flights, data: {flights_data}", LUFTHANSA_LOG)
     
-    for d in data:
-        flights = d.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
-        log(f"Nombre de vols récupérés : {len(flights)}", LUFTHANSA_LOG)
+    flights = flights_data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
+    log(f"Extract_flights, Nombre de vols dans les données : {len(flights)}", LUFTHANSA_LOG)
+    for flight in flights:
 
-        for flight in flights:
-            # Extrait de l'aéroport de départ
-            dep = flight.get("Departure", {})
-            sch_dep = dep.get("ScheduledTimeLocal", {}).get("DateTime")
-            sch_dep = sch_dep.time()
-            act_dep = dep.get("ActualTimeLocal", {}).get("DateTime")
-            act_dep = act_dep.time()
-            log(f'traitement : depart prévu {sch_dep}, départ réel {act_dep}', LUFTHANSA_LOG)
+        # Extrait de l'aéroport de départ
+        dep = flight.get("Departure", {})
+        sch_dep_str = dep.get("ScheduledTimeLocal", {}).get("DateTime")
+        act_dep_str = dep.get("ActualTimeLocal", {}).get("DateTime")
+        sch_dep_dt = datetime.strptime(sch_dep_str, "%Y-%m-%dT%H:%M") if sch_dep_str else None
+        sch_dep = sch_dep_dt.time() if sch_dep_dt else datetime_time(0, 0, 0)
+        act_dep_dt = datetime.strptime(act_dep_str, "%Y-%m-%dT%H:%M") if act_dep_str else None
+        act_dep = act_dep_dt.time() if act_dep_dt else datetime_time(0, 0, 0)
 
-            # Extrait de l'aéroport d'arrivée
-            arr = flight.get("Arrival", {})
-            sch_arr = arr.get("ScheduledTimeLocal", {}).get("DateTime")
-            sch_arr = sch_arr.time()
-            act_arr = arr.get("ActualTimeLocal", {}).get("DateTime")
-            act_arr = act_arr.time()
-            log(f'traitement : arrivée prévue {sch_arr}, arrivée réelle {act_arr}', LUFTHANSA_LOG)
-            
-            # Coordonnées des aéroports
-            lat_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Latitude"].values[0]   # type: ignore
-            long_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Longitude"].values[0]  # type: ignore
-            lat_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Latitude"].values[0]   # type: ignore
-            long_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Longitude"].values[0]  # type: ignore
-            log(f'traitement : latitudes et longitudes départ {lat_dep}, {long_dep} arrivée {lat_arr}, {long_arr}', LUFTHANSA_LOG)
+        # Extrait de l'aéroport d'arrivée
+        arr = flight.get("Arrival", {})
+        sch_arr_str = arr.get("ScheduledTimeLocal", {}).get("DateTime")
+        act_arr_str = arr.get("ActualTimeLocal", {}).get("DateTime")
+        sch_arr_dt = datetime.strptime(sch_arr_str, "%Y-%m-%dT%H:%M") if sch_arr_str else None
+        sch_arr = sch_arr_dt.time() if sch_arr_dt else datetime_time(0, 0, 0)
+        act_arr_dt = datetime.strptime(act_arr_str, "%Y-%m-%dT%H:%M") if act_arr_str else None
+        act_arr = act_arr_dt.time() if act_arr_dt else datetime_time(0, 0, 0)
 
-            flight_date = dep.get("ScheduledTimeLocal", {}).get("DateTime").date().strptime("%Y-%m-%d")
-            day = flight_date.isoweekday()
-                    
-            if sch_arr and act_arr:
-                flights_list.append({
-                    "date_vol": flight_date,
-                    "jour_semaine": day,
-                    "est_annule": True if flight.get("FlightStatus").get("Code") == "CD" else False,
-                    "est_detourne": True if flight.get("FlightStatus").get("Code") == "RT" else False,
-                    "origine": dep.get("AirportCode"),
-                    "destination": arr.get("AirportCode"),
-                    "depart_prevu": datetime.strptime(sch_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "arrivee_prevue": datetime.strptime(sch_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "depart": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "arrivee": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),  # type: ignore
-                    "immat": flight.get("Equipment", {}).get("AircraftRegistration"),
-                    "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
-                    "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
-                    "tps_avant_decollage": (datetime.fromisoformat(act_dep) - datetime.fromisoformat(sch_dep)).seconds // 60,
-                    "tps_apres_aterrissage": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60,
-                    "heure_decollage": datetime.strptime(act_dep, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "heure_aterrissage": datetime.strptime(act_arr, "%Y-%m-%dT%H:%M").strftime("%H:%M:%S"),
-                    "est_jumeau": False,
-                    "DelayMinutes": (datetime.fromisoformat(act_arr) - datetime.fromisoformat(sch_arr)).seconds // 60
-                })
+        # Coordonnées des aéroports
+        lat_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Latitude"].values[0]   # type: ignore
+        long_dep: float = df_airports[df_airports["AirportCode"] == dep.get("AirportCode")]["Longitude"].values[0]  # type: ignore
+        lat_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Latitude"].values[0]   # type: ignore
+        long_arr: float = df_airports[df_airports["AirportCode"] == arr.get("AirportCode")]["Longitude"].values[0]  # type: ignore
+
+        flight_date = sch_dep_dt.date() if sch_dep_dt else None
+        log(f"Extract_flights, Date du vol : {flight_date}", LUFTHANSA_LOG)
+        day = flight_date.isoweekday() if flight_date else None
+        log(f"Extract_flights, Jour de la semaine : {day}", LUFTHANSA_LOG)
+                
+        flights_list.append({
+            "date_vol": flight_date,
+            "jour_semaine": day,
+            "est_annule": True if flight.get("FlightStatus").get("Code") == "CD" else False,
+            "est_detourne": True if flight.get("FlightStatus").get("Code") == "RT" else False,
+            "origine": dep.get("AirportCode"),
+            "destination": arr.get("AirportCode"),
+            "depart_prevu": sch_dep,
+            "arrivee_prevue": sch_arr,
+            "depart": act_dep if act_dep else datetime_time(0, 0, 0),
+            "arrivee": act_arr if act_arr else datetime_time(0, 0, 0),
+            "distance": calcul_distance(lat_dep, long_dep, lat_arr, long_arr),  # type: ignore
+            "immat": flight.get("Equipment", {}).get("AircraftRegistration"),
+            "cie_marketing": flight.get("MarketingCarrier", {}).get("AirlineID"),
+            "cie_operante": flight.get("OperatingCarrier", {}).get("AirlineID"),
+            "tps_avant_decollage": datetime_time(0, 0, 0),
+            "tps_apres_aterrissage": datetime_time(0, 0, 0),
+            "heure_decollage": act_dep if act_dep else datetime_time(0, 0, 0),
+            "heure_aterrissage": act_arr if act_arr else datetime_time(0, 0, 0),
+            "est_jumeau": False,
+            "id_meteo": 0,
+            "retard_depart": (act_dep_dt - sch_dep_dt).seconds // 60 if act_dep_dt and sch_dep_dt else datetime_time(0, 0, 0),
+            "retard_arrivee": (act_arr_dt - sch_arr_dt).seconds // 60 if act_arr_dt and sch_arr_dt else datetime_time(0, 0, 0)
+        })
+        log(f"Extract_flights, Vol traité : {flight}", LUFTHANSA_LOG)
     return flights_list
 
 def save_to_csv(flights: List[Dict[str, Any]], filename: str) -> None:
@@ -150,19 +153,19 @@ def limits_respect(requests_per_second: int,
         initial_time_hour = datetime.now()
     return requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour
 
-def retrieve_flights() -> None:
+def retrieve_flights() -> bool:
     """Récupère les vols Lufthansa et les enregistre dans un fichier."""
     import data
     AIRPORTS_CSV = join_os(dirname(data.__file__), 'processed', 'valid_lufthansa_airports_partial.csv')
     try:
-        log('...récup token...', LUFTHANSA_LOG)
+        log('retrieve_flights, ...récup token...', LUFTHANSA_LOG)
         token = get_access_token()
         # Charger la liste des aéroports connus s'il n'existe pas
         if not exists_os(AIRPORTS_CSV):
             # Si le fichier n'existe pas, on le crée avec un contenu vide
             from functions.get_lufthansa_airports import get_all_airports, save_airport_codes
             airports, requests_per_hour, initial_time_hour = get_all_airports(token)
-            log("Le fichier valid_lufthansa_airports_partial.csv n'existe pas. Création d'un fichier vide.", LUFTHANSA_LOG)
+            log("retrieve_flights, Le fichier valid_lufthansa_airports_partial.csv n'existe pas. Création d'un fichier vide.", LUFTHANSA_LOG)
             save_airport_codes(airports, AIRPORTS_CSV)
         else:
             initial_time_hour = datetime.now()
@@ -189,7 +192,7 @@ def retrieve_flights() -> None:
                 limits_respect(requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour)    # type: ignore
             try:
                 data = get_flights_departing(airport, date_str, token)  # type: ignore
-                log(f"Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
+                log(f"retrieve_flights, Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
                 requests_per_hour += 1
                 requests_per_second += 1
                 flights = extract_flights(data)
@@ -200,6 +203,8 @@ def retrieve_flights() -> None:
         # Sauvegarde dans un seul fichier parquet
         save_to_parquet(all_flights, filename)
         flights_inject(filename)
+        return True
 
     except Exception as e:
         log(f"Erreur générale : {e}", LUFTHANSA_LOG)
+        return False
