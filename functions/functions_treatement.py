@@ -360,7 +360,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     return df, error, file_path
 
 
-def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFrame, str]:
+def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = True) -> Tuple[pd.DataFrame, str]:
     '''
     Traite un fichier parquet de données de vols pour nettoyer les informations:
     - Supprime les doublons en gardant la ligne la plus complète
@@ -384,6 +384,7 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     '''
 
     # Nombre d'entrées avant le traitement
+    log(f"Traitement du fichier : {filename}", DATA_LOG)
     _initial_count = df.shape[0]
 
     # Création d'une variable de comparaison pour les doublons
@@ -426,17 +427,27 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
             (df[column] > (Q3 + 1.5 * IQR))
         )
     df = df[df['is_outlier'] == False]
+    log(f"Nombre d'outliers supprimés : {df.shape[0] - _initial_count}", DATA_LOG)
 
     # Gestion des données manquantes. Les immat manquantes sont remplacées par 'UNKNOWN'
     df['immat'] = df['immat'].fillna('UNKNOWN')  # type: ignore
     for column in data_to_fill:
-        df[column] = df[column].fillna(0).astype(int)  # type: ignore
+        try:
+            df[column] = df[column].fillna(0).astype(int)  # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en entier : {e}", DATA_LOG)
 
     for column in data_to_time:
-        df[column] = df[column].apply(int_to_time).fillna(pd.Timedelta(0))    # type: ignore
+        try:
+            df[column] = df[column].apply(int_to_time).fillna(pd.Timedelta(0))    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en temps : {e}", DATA_LOG)
 
     for column in data_to_date:
-        df[column] = pd.to_datetime(df[column], format='%Y-%m-%d')    # type: ignore
+        try:
+            df[column] = pd.to_datetime(df[column], format='%Y-%m-%d')    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en date : {e}", DATA_LOG)
 
     # Suppression de la colonne 'immat' dans la liste de référence des colonnes de comparaison
     _colonnes_comparaison.pop(-1)
@@ -444,68 +455,71 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     # Création d'une colonne 'jumeau' pour indiquer les vols 'code-share' au modèle
     df['est_jumeau'] = df.duplicated(subset=_colonnes_comparaison, keep=False)  # type: ignore
 
+
     # Suppression des dernières lignes avec des NaNs (en général 0 à 9 lignes)
-    df = df.dropna()  # type: ignore
+    if initial:
+        df = df.dropna()  # type: ignore
 
-    # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
-    if 'immat' in df.columns:
-        df['immat'] = df['immat'].astype(str)
+        # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
+        if 'immat' in df.columns:
+            df['immat'] = df['immat'].astype(str)
 
-    # Conversion des chaînes de caractères en minuscules
-    # pas de conversion en miniscules pour conserver les majuscules des codes IATA entre autres
+        # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
+        df['duree_vol'] = np.where(
+            df['arrivee'] < df['depart'],
+            df['arrivee'] - df['depart'] + pd.Timedelta(days=1),
+            df['arrivee'] - df['depart']
+        )
+        df['duree_prevue'] = np.where(
+            df['arrivee_prevue'] < df['depart_prevu'],
+            df['arrivee_prevue'] - df['depart_prevu'] + pd.Timedelta(days=1),
+            df['arrivee_prevue'] - df['depart_prevu']
+        )
 
-    # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
-    df['duree_vol'] = np.where(
-        df['arrivee'] < df['depart'],
-        df['arrivee'] - df['depart'] + pd.Timedelta(days=1),
-        df['arrivee'] - df['depart']
-    )
-    df['duree_prevue'] = np.where(
-        df['arrivee_prevue'] < df['depart_prevu'],
-        df['arrivee_prevue'] - df['depart_prevu'] + pd.Timedelta(days=1),
-        df['arrivee_prevue'] - df['depart_prevu']
-    )
+        # Vérification des valeurs négatives dans 'duree_vol'
+        valeurs_negatives: pd.DataFrame = df.loc[df['duree_vol'] < pd.Timedelta(0)]
+        if not valeurs_negatives.empty:
+            log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
+            log(valeurs_negatives[['date_vol', 'origine', 'destination',
+                'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
 
-    # Vérification des valeurs négatives dans 'duree_vol'
-    valeurs_negatives: pd.DataFrame = df.loc[df['duree_vol'] < pd.Timedelta(0)]
-    if not valeurs_negatives.empty:
-        log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
-        log(valeurs_negatives[['date_vol', 'origine', 'destination',
-            'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
+        val_neg: pd.DataFrame = df.loc[df['duree_prevue'] < pd.Timedelta(0)]
+        if not val_neg.empty:
+            log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
+            log(val_neg[['date_vol', 'origine', 'destination', 'depart_prevu',
+                'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
 
-    val_neg: pd.DataFrame = df.loc[df['duree_prevue'] < pd.Timedelta(0)]
-    if not val_neg.empty:
-        log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
-        log(val_neg[['date_vol', 'origine', 'destination', 'depart_prevu',
-            'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
+        # Calcul des vitesses et détection des outliers
+        df['vitesse_presumee'] = df['distance'] / df['duree_vol'].dt.total_seconds() * 3600  # en miles/h
+        Q1 = df['vitesse_presumee'].quantile(0.25)   # type: ignore
+        Q3 = df['vitesse_presumee'].quantile(0.75)   # type: ignore
+        IQR = Q3 - Q1   # type: ignore
 
-    # Calcul des vitesses et détection des outliers
-    df['vitesse_presumee'] = df['distance'] / df['duree_vol'].dt.total_seconds() * 3600  # en miles/h
-    Q1 = df['vitesse_presumee'].quantile(0.25)   # type: ignore
-    Q3 = df['vitesse_presumee'].quantile(0.75)   # type: ignore
-    IQR = Q3 - Q1
+        # Détection des outliers
+        df['is_outlier'] = (
+            (df['vitesse_presumee'] < (Q1 - 1.5 * IQR)) |
+            (df['vitesse_presumee'] > (Q3 + 1.5 * IQR))
+        )
 
-    # Détection des outliers
-    df['is_outlier'] = (
-        (df['vitesse_presumee'] < (Q1 - 1.5 * IQR)) |
-        (df['vitesse_presumee'] > (Q3 + 1.5 * IQR))
-    )
+        # Recalcul de l'arrivée du vol pour les outliers
+        df.loc[df['is_outlier'], 'arrivee'] = (
+            df.loc[df['is_outlier'], 'depart'] +
+            df.loc[df['is_outlier'], 'duree_prevue'].apply(lambda x: timedelta(seconds=x.total_seconds()))    # type: ignore
+        )
 
-    # Recalcul de l'arrivée du vol pour les outliers
-    df.loc[df['is_outlier'], 'arrivee'] = (
-        df.loc[df['is_outlier'], 'depart'] +
-        df.loc[df['is_outlier'], 'duree_prevue'].apply(lambda x: timedelta(seconds=x.total_seconds()))    # type: ignore
-    )
-
-    # Suppression des colonnes inutiles après traitement
-    colonnes_a_supprimer: list[str] = [
-        'is_outlier', 'vitesse_presumee', 'duree_prevue', 'duree_vol'
-    ]
-    df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
+        # Suppression des colonnes inutiles après traitement
+        colonnes_a_supprimer: list[str] = [
+            'is_outlier', 'vitesse_presumee', 'duree_prevue', 'duree_vol'
+        ]
+        df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
 
     # Conversion des colonnes de type heure en chaîne de caractères
     for column in data_to_time:
-        df[column] = df[column].fillna(pd.Timedelta(0)).apply(time_to_string).astype(str)    # type: ignore
+        try:
+            df[column] = df[column].fillna(pd.Timedelta(0)).apply(time_to_string).astype(str)    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en chaîne de caractères : {e}", DATA_LOG)
+            continue
 
     # Nombre d'entrées après le traitement
     _final_count = df.shape[0]

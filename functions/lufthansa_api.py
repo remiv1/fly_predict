@@ -10,7 +10,7 @@ import time
 import data
 from typing import List, Dict, Any, Tuple
 from functions.get_lufthansa_airports import calcul_distance
-from functions.functions_database import regular_flights_inject
+from functions.functions_database import flights_inject
 from functions.functions_treatement import process_flight_dataframe
 
 load_dotenv()
@@ -42,7 +42,7 @@ def get_access_token():
     response.raise_for_status()
     return response.json()["access_token"]
 
-def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str, Any]:
+def get_flights_departing(airport_code: str, date: str, token: str) -> requests.Response:
     """Récupère les vols partant d'un aéroport donné pour une date spécifique."""
     url = f"{BASE_API_URL}/operations/flightstatus/departures/{airport_code}/{date}"
     headers = {
@@ -52,7 +52,7 @@ def get_flights_departing(airport_code: str, date: str, token: str) -> Dict[str,
 
     response = requests.get(url, headers=headers)
     response.raise_for_status()
-    return response.json()
+    return response
 
 def extract_flights(flights_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Extrait les informations des vols à partir des données récupérées."""
@@ -114,8 +114,8 @@ def extract_flights(flights_data: Dict[str, Any]) -> List[Dict[str, Any]]:
             "heure_aterrissage": act_arr if act_arr else datetime_time(0, 0, 0),
             "est_jumeau": False,
             "id_meteo": 0,
-            "retard_depart": (act_dep_dt - sch_dep_dt).seconds // 60 if act_dep_dt and sch_dep_dt else datetime_time(0, 0, 0),
-            "retard_arrivee": (act_arr_dt - sch_arr_dt).seconds // 60 if act_arr_dt and sch_arr_dt else datetime_time(0, 0, 0)
+            "retard_depart": (act_dep_dt - sch_dep_dt).seconds // 60 if act_dep_dt and sch_dep_dt else 0,
+            "retard_arrivee": (act_arr_dt - sch_arr_dt).seconds // 60 if act_arr_dt and sch_arr_dt else 0
         })
         log(f"Extract_flights, Vol traité : {flight}", LUFTHANSA_LOG)
     return flights_list
@@ -190,23 +190,30 @@ def retrieve_flights() -> bool:
         requests_per_second = 0
         initial_time_seconds = datetime.now()
         for i, airport in enumerate(airport_codes):   # type: ignore
+            if requests_per_hour == 5:
+                break
             requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour = \
                 limits_respect(requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour)    # type: ignore
+            log(f'initial_time_seconds: {initial_time_seconds}, initial_time_hour: {initial_time_hour}', LUFTHANSA_LOG)
+            log(f'requests_per_second: {requests_per_second}, requests_per_hour: {requests_per_hour}', LUFTHANSA_LOG)
             try:
-                data = get_flights_departing(airport, date_str, token)  # type: ignore
+                response_return = get_flights_departing(airport, date_str, token)  # type: ignore
                 log(f"retrieve_flights, Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
-                requests_per_hour += 1
-                requests_per_second += 1
-                flights = extract_flights(data)
-                all_flights.extend(flights)
+                if response_return.status_code == 200:
+                    data = response_return.json()
+                    requests_per_hour += 1
+                    requests_per_second += 1
+                    flights = extract_flights(data)
+                    all_flights.extend(flights)
             except Exception as e:
                 log(f"Erreur pour {airport} : {e}", LUFTHANSA_LOG)
                 
         # Sauvegarde dans un seul fichier parquet
         save_to_parquet(all_flights, filename_raw)
+        log(f"retrieve_flights, {len(all_flights)} vols extraits et sauvegardés dans {filename_raw}", LUFTHANSA_LOG)
         df = pd.read_parquet(filename_raw)
-        _, filename_processed = process_flight_dataframe(df, filename_raw)
-        regular_flights_inject(filename_processed)
+        _, filename_processed = process_flight_dataframe(df, filename_raw, False)
+        flights_inject(filename_processed, False)
         return True
 
     except Exception as e:
