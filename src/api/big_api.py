@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi import BackgroundTasks, FastAPI
-from functions.lufthansa_api import retrieve_delayed_flights
+from functions.lufthansa_api import retrieve_flights
+from typing import Dict, Any
 
 app = FastAPI(
     title="Big API",
@@ -19,7 +20,10 @@ async def send_notification(email: str, background_tasks: BackgroundTasks):
     return {"message": "Notification sent in the background"}
 
 @app.post("/inject-lufthansa-flights")
-async def inject_lufthansa_flights():
+async def inject_lufthansa_flights() -> Dict[str, Any]:
     
-    result = retrieve_delayed_flights()
-    return {"success": all(result), "details": result}
+    result = retrieve_flights()
+    if not result:
+        return {"success": False, "details": "No flights retrieved or an error occurred."}
+    else:
+        return {"success": all(result), "details": result}
