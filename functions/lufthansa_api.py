@@ -10,14 +10,15 @@ import time
 import data
 from typing import List, Dict, Any, Tuple
 from functions.get_lufthansa_airports import calcul_distance
-from functions.functions_database import flights_inject
+from functions.functions_database import regular_flights_inject
+from functions.functions_treatement import process_flight_dataframe
 
 load_dotenv()
 
 CLIENT_ID: str = os.getenv("API_KEY", "LH_API_KEY")
 CLIENT_SECRET: str = os.getenv("API_SECRET", "LH_API_SECRET")
 BASE_API_URL: str = os.getenv('API_URL', 'https://api.lufthansa.com/v1')
-SAVE_DIR: str = dirname(data.__file__) if hasattr(data, '__file__') else "data/processed"
+SAVE_DIR: str = dirname(data.__file__) if hasattr(data, '__file__') else "data"
 LUFTHANSA_LOG = "api_lufthansa.log"
 
 def get_access_token():
@@ -182,7 +183,8 @@ def retrieve_flights() -> bool:
 
         # Création de la liste pour stocker tous les vols et du nom du fichier de sauvegarde
         all_flights: List[Dict[str, Any]] = []
-        filename = f"{SAVE_DIR}/delayed_flights_LH_{date_str.replace(':', '-')}_processed.parquet"
+        filename_raw = f"{SAVE_DIR}/raw/flights_LH_{date_str.replace(':', '-')}.parquet"
+        filename_processed = f"{SAVE_DIR}/processed/flights_LH_{date_str.replace(':', '-')}.parquet"
 
         # Boucle de récupération des vols pour chaque aéroport
         requests_per_second = 0
@@ -201,8 +203,10 @@ def retrieve_flights() -> bool:
                 log(f"Erreur pour {airport} : {e}", LUFTHANSA_LOG)
                 
         # Sauvegarde dans un seul fichier parquet
-        save_to_parquet(all_flights, filename)
-        flights_inject(filename)
+        save_to_parquet(all_flights, filename_raw)
+        df = pd.read_parquet(filename_raw)
+        _, filename_processed = process_flight_dataframe(df, filename_raw)
+        regular_flights_inject(filename_processed)
         return True
 
     except Exception as e:
