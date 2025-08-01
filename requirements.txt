@@ -1,0 +1,65 @@
+# APIs et serveur web
+fastapi==0.116.1
+uvicorn==0.35.0
+
+# Base de données
+SQLAlchemy==2.0.41
+mysql-connector-python==9.3.0
+greenlet==3.2.3
+
+# Configuration et variables d'environnement
+python-dotenv==1.1.0
+
+# Traitement de données
+pandas==2.2.0
+numpy==1.26.4
+
+# Sérialisation JSON et validation
+pydantic==2.5.0
+
+# Requêtes HTTP
+requests==2.32.3
+requests-cache==1.2.1
+retry-requests==2.0.0
+
+# Web Framework (Flask)
+Flask==3.1.1
+Jinja2==3.1.6
+Werkzeug==3.1.3
+itsdangerous==2.2.0
+MarkupSafe==3.0.2
+waitress==3.0.2
+
+# Gestion des dates
+python-dateutil==2.9.0.post0
+pytz==2025.2
+
+# Format de données
+PyYAML==6.0.2
+
+# Spark
+pyspark==4.0.0
+py4j==0.10.9.9
+
+# Kaggle Hub
+kagglehub==0.3.12
+
+# Open Meteo SDK
+openmeteo_requests==1.5.0
+openmeteo_sdk==1.20.1
+
+# Fichiers parquet
+fastparquet==2024.11.0
+pyarrow==20.0.0
+
+# Modèles de machine learning
+scikit-learn==1.4.0
+joblib==1.3.2
+
+# MongoDB
+pymongo==4.13.2
+dnspython==2.7.0
+
+# Docker
+docker==7.1.0
+psutil==7.0.0
