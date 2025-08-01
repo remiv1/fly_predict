@@ -24,4 +24,4 @@ engine = create_engine(db_url, echo=False)
 Base.metadata.create_all(engine)
 
 # Créer une session de base de données
-Session = sessionmaker(bind=engine)
+Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)

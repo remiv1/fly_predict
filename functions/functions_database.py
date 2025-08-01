@@ -56,7 +56,7 @@ def flights_inject(parquet_file: str, initial: bool = True) -> list[bool]:
     df = pd.read_parquet(parquet_file)
     df['id_meteo'] = 0
     if initial:
-        df = df.iloc[:, list(range(18) + [-2, -1])].copy()  # type: ignore
+        df = df.iloc[:, list(range(18)) + [-2, -1]].copy()  # type: ignore
 
     # Sélection des colonnes pertinentes pour les départs, arrivées et vols
     df_departure = df[['origine', 'depart_prevu', 'depart',

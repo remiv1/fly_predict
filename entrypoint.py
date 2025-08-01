@@ -37,8 +37,10 @@ def initialize_data():
     """Initialise le module de données."""
     log("Initialisation des données...", EP_LOG)
     try:
-        # L'import devrait maintenant fonctionner car la config est déjà chargée
-        from src import data    # type: ignore
+        from src.data import make_dataset    # type: ignore
+        airports_file, flights_files = make_dataset.initialize_data()
+        flights_files = make_dataset.inject_data(airports_file, flights_files)
+        make_dataset.manage_data_files(flights_files)
         log("Module 'data' initialisé avec succès.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors de l'initialisation des données : {e}", EP_LOG)
@@ -81,6 +83,6 @@ if __name__ == "__main__":
     # Boucle pour maintenir le conteneur en vie
     try:
         while True:
-            pass
+            pass    # type: ignore
     except KeyboardInterrupt:
         log("Arrêt du conteneur demandé.", EP_LOG)

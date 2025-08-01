@@ -1,14 +1,10 @@
-from os.path import exists as exists_os
 from os import getenv
 from dotenv import load_dotenv
-from interface import ENV_PATH
 
 # Injection des variables d'environnement depuis le fichier .env
 def verify_env() -> bool:
     """Vérifie si le fichier .env existe et charge les variables d'environnement."""
-    load_dotenv(ENV_PATH, override=True)
-    if not exists_os(ENV_PATH):
-        raise FileNotFoundError(f"Le fichier .env n'a pas été trouvé à l'emplacement : {ENV_PATH}")
+    load_dotenv()
     db_user: str | None = getenv("DB_USER")
     db_password: str | None = getenv("DB_PASSWORD")
     db_host: str | None = getenv("DB_HOST")
@@ -21,7 +17,7 @@ def verify_env() -> bool:
 class Configuration():
     """Configuration de l'application."""
     def __init__(self) -> None:
-        load_dotenv(ENV_PATH, override=True)
+        load_dotenv()
         # Chargement des variables d'environnement
         db_port_env: str | None = getenv("DB_PORT")
         if db_port_env is not None:

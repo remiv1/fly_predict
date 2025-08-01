@@ -6,7 +6,7 @@ from logs import log
 from os.path import exists as exists_os
 from os import getenv
 from dotenv import load_dotenv
-from constantes import CONFIG_LOG, ENV_PATH
+from src import CONFIG_LOG, ENV_PATH
 
 # Injection des variables d'environnement depuis le fichier .env
 def verify_env() -> bool:

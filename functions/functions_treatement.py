@@ -418,11 +418,11 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = Tr
         Q1 = df[column].quantile(0.25)  # type: ignore
         Q3 = df[column].quantile(0.75)  # type: ignore
         IQR = Q3 - Q1
-        df['is_outlier'] = (
+        df[f'is_outlier_{column}'] = (
             (df[column] < (Q1 - 1.5 * IQR)) |
             (df[column] > (Q3 + 1.5 * IQR))
         )
-    df = df[df['is_outlier'] == False]
+    df = df[df[[f'is_outlier_{col}' for col in data_outliers]].any(axis=1) == False]
     log(f"Nombre d'outliers supprimés : {df.shape[0] - _initial_count}", DATA_LOG)
 
     # Gestion des données manquantes. Les immat manquantes sont remplacées par 'UNKNOWN'
@@ -505,7 +505,8 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = Tr
 
         # Suppression des colonnes inutiles après traitement
         colonnes_a_supprimer: list[str] = [
-            'is_outlier', 'vitesse_presumee', 'duree_prevue', 'duree_vol'
+            'is_outlier', 'vitesse_presumee', 'duree_prevue',
+            'duree_vol', 'is_outlier_retard_depart', 'is_outlier_retard_arrivee'
         ]
         df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
 

@@ -4,7 +4,7 @@ from typing import Dict, Any, List
 from datetime import datetime
 from database import Base, Session
 from logs import log
-from interface import USE_LOG
+from constantes import USE_LOG
 
 from math import sin, cos, radians, atan2, sqrt
 import numpy as np

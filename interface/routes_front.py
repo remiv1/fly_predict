@@ -3,7 +3,7 @@ from models import User
 import hashlib
 from datetime import datetime
 from logs import log
-from interface import LOGIN, ACCUEIL, USE_LOG
+from constantes import LOGIN, ACCUEIL, USE_LOG
 
 bp: Blueprint = Blueprint('routes', __name__)
 

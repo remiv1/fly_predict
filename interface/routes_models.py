@@ -1,19 +1,15 @@
-from os import listdir, getenv
+from os import listdir
 import re
 import pandas as pd
 from datetime import datetime
 from models import Vol
 from flask import Blueprint, request, jsonify, render_template, Response, make_response, session
 from typing import Dict, List, Any
+import joblib
 import requests
 from logs import log
+from constantes import CLIENT_ID, CLIENT_SECRET, API_URL, MODEL_PATH, FEATURES_PATH, USE_LOG
 
-CLIENT_ID = getenv("API_KEY")
-CLIENT_SECRET = getenv("API_SECRET")
-API_URL = getenv("API_URL")
-MODEL_PATH = '/app/src/models/'
-FEATURES_PATH = '/app/src/features/'
-USE_LOG = 'use.log'
 bp_back: Blueprint = Blueprint('bp_back',
                                __name__,
                                url_prefix='/api')
