@@ -4,6 +4,7 @@ from typing import Dict, Any, List
 from datetime import datetime
 from database import Base, Session
 from logs import log
+import os
 import docker
 import psutil
 from constantes import USE_LOG
