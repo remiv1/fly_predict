@@ -1,32 +1,18 @@
 from flask import Flask, g
-from app_config import Configuration
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.engine.url import URL
-from models import Base
 import os
-import routes
+from database import Session
+from waitress import serve
 
-conf: Configuration = Configuration()
-
-db_url = URL.create(
-    drivername="mysql+mysqlconnector",
-    username=conf.db_user,
-    password=conf.db_password,
-    host=conf.db_host,
-    port=conf.db_port,
-    database=conf.db_name,
-    query={"charset": "utf8mb4"}
-)
-
-# Créer l'engin SQLAlchemy
-engine = create_engine(db_url, echo=False)
-
-# Créer les tables de la base de données
-Base.metadata.create_all(engine)
-
-# Créer une session de base de données
-Session = sessionmaker(bind=engine)
+def register_blueprints():
+    """
+    Enregistre les blueprints de l'application.
+    """
+    from routes_front import bp
+    from routes_models import bp_back
+    from routes_dashboard import bp_board
+    app.register_blueprint(bp)
+    app.register_blueprint(bp_back)
+    app.register_blueprint(bp_board)
 
 app = Flask(__name__)
 
@@ -47,8 +33,7 @@ def teardown_db_session(exception: BaseException | None=None)-> None:
             db_session.rollback()
         db_session.close()
 
-app.register_blueprint(routes.bp)   # type: ignore
-
 if __name__ == "__main__":
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    register_blueprints()
+    serve(app, host='0.0.0.0', port=5000)
 

@@ -6,14 +6,13 @@ from sklearn.model_selection import train_test_split    # type: ignore[import]
 from typing import Tuple, Any
 from functions.functions_time_weather import periode_jour, time_to_float
 from logs import log
+from typing import Any, Tuple
 import pandas as pd
 import numpy as np
-import data
 from datetime import date
+import secrets
+from src import COL_HEURES, FEAT_LOG
 
-DATA_FILE = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
-COL_HEURES = ['depart', 'arrivee', 'depart_prevu', 'arrivee_prevue', 'heure_decollage', 'heure_aterrissage']
-FEAT_LOG = 'features.log'
 
 def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     '''
@@ -26,7 +25,7 @@ def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     '''
     try:
         # Chargement des données
-        random_seed = np.random.Generator(np.random.PCG64(0)).integers(0, 100000)
+        random_seed = secrets.randbelow(100000)
         df: pd.DataFrame = pd.read_parquet(data_file, engine='pyarrow').sample(frac=0.20, random_state=random_seed)  # type: ignore
 
         # Gestion des données horaires
@@ -63,12 +62,6 @@ def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
         # Gestion des jours de la semaine
         df['est_weekend'] = df['jour_vol'].apply(lambda x: 1 if x in [5, 6] else 0)  # type: ignore
 
-        # Création des features pour la régression
-        df['retard_depart'] = (df['depart'] - df['depart_prevu']).dt.total_seconds() / 60
-        df['retard_depart'] = df['retard_depart'].apply(lambda x: x if x > 5 else 0)    # type: ignore
-        df['retard_arrivee'] = (df['arrivee'] - df['arrivee_prevue']).dt.total_seconds() / 60
-        df['retard_arrivee'] = df['retard_arrivee'].apply(lambda x: x if x > 5 else 0)  # type: ignore
-
         # Gestion des horaires qui devront être traités comme circulaires
         circular_time = ['depart_prevu', 'arrivee_prevue']
         for col in circular_time:
@@ -77,17 +70,18 @@ def create_two_datasets(data_file: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
             df[f'{col}_sin'] = np.sin(2 * np.pi * minutes_depuis_minuit / 1440)
             df[f'{col}_cos'] = np.cos(2 * np.pi * minutes_depuis_minuit / 1440)
 
-        # Gestion des durée qui devront représentées comme des entiers
+        # Gestion des durée qui devront être représentées comme des entiers
         length_time = ['tps_avant_decollage', 'tps_apres_aterrissage']
         for col in length_time:
             df[col] = df[col].apply(time_to_float)  # type: ignore
 
 
         # Création de deux jeux de données : un pour la classification (annulé, détourné, autres) et un pour la régression
+        # Pour le numéro des colonnes, se reporter à documentation > Choix_colonnes.xlsx
         df_vols_autres = df.loc[(df['est_annule'] == False) & (df['est_detourne'] == False)].copy()
-        df_class = df.iloc[:, [37, 38, 39, 2, 3, 10, 23, 30, 32, 36]].copy()
+        df_class = df.iloc[:, [39, 40, 41, 10, 25, 32, 38, 42, 43, 44, 45]].copy()
         log(f'Jeu de données de classification créé avec {len(df_class)} entrées.', FEAT_LOG)
-        df_regress = df_vols_autres.iloc[:, [38, 39, 2, 3, 42, 43, 44, 45, 14, 15, 40, 41, 10, 23, 30]].copy()
+        df_regress = df_vols_autres.iloc[:, [39, 42, 43, 44, 45, 40, 41, 10, 25, 32, 18, 19]].copy()
         log(f'Jeu de données de régression créé avec {len(df_regress)} entrées.', FEAT_LOG)
 
         # Retour des deux DataFrames
@@ -106,8 +100,10 @@ def create_classification_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, An
     '''
     try:
         # Encodage des colonnes catégorielles
-        cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'depart_prevu_periode', 'saison_vol', 'est_weekend']
-        cat_cols_ordinal = ['distance', 'est_jumeau']
+        cat_cols_onehot = ['pays_o', 'pays_d',
+                           'depart_prevu_periode', 'saison_vol', 'est_weekend']
+        cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos',
+                            'arrivee_prevue_sin', 'arrivee_prevue_cos']
 
         # Séparation des features et de la cible
         X = df.drop(columns=['statut_vol'])
@@ -168,8 +164,9 @@ def create_regression_features(df: pd.DataFrame) -> Tuple[np.ndarray[Any, Any], 
     '''
     try:
         # Encodage des colonnes catégorielles
-        cat_cols_onehot = ['origine', 'destination', 'pays_o', 'pays_d', 'saison_vol', 'est_weekend']
-        cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos', 'arrivee_prevue_sin', 'arrivee_prevue_cos', 'tps_avant_decollage', 'tps_apres_aterrissage']
+        cat_cols_onehot = ['pays_o', 'pays_d', 'saison_vol', 'est_weekend', 'depart_prevu_periode']
+        cat_cols_ordinal = ['distance', 'depart_prevu_sin', 'depart_prevu_cos',
+                            'arrivee_prevue_sin', 'arrivee_prevue_cos']
 
         # Séparation des features et de la cible
         X = df.drop(columns=['retard_depart', 'retard_arrivee'])

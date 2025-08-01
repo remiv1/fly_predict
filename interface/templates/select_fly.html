@@ -1,0 +1,64 @@
+<div class="form-container">
+    <form method="POST" action="{{ url_for('bp_back.rechercher_vols') }}">
+        <input style="width: 33%;" type="text" id="depart_search" name="depart_search" placeholder="Tapez un aéroport de départ..." required>
+        <ul id="depart_suggestions" class="dropdown"></ul>
+        <input type="hidden" id="depart" name="depart" required>
+
+        <input style="width: 33%;" type="text" id="destination_search" name="destination_search" placeholder="Tapez un aéroport d'arrivée..." required>
+        <ul id="destination_suggestions" class="dropdown"></ul>
+        <input type="hidden" id="destination" name="destination" required>
+
+        <label for="date">Date :</label>
+        <input type="date" id="date" name="date" min="{{ today }}" required>
+
+        <button type="submit">Rechercher</button>
+    </form>
+</div>
+{% if vols %}
+<div class="tab-container">
+    <table>
+        <thead>
+            <tr>
+                <th>Compagnie</th>
+                <th>Numéro du vol</th>
+                <th>Date</th>
+                <th>Départ</th>
+                <th>Arrivée</th>
+                <th>Heure départ</th>
+                <th>Heure arrivée</th>
+                <th>Appareil</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for vol in vols %}
+            <tr>
+                <td>{{ vol.compagnie }}</td>
+                <td>{{ vol.numero }}</td>
+                <td>{{ vol.date_vol }}</td>
+                <td>{{ vol.depart }}</td>
+                <td>{{ vol.arrivee }}</td>
+                <td>{{ vol.heure_depart }}</td>
+                <td>{{ vol.heure_arrivee }}</td>
+                <td>{{ vol.aircraft }}</td>
+                <td>
+                    <form method="POST" action="{{ url_for('bp_back.predict') }}">
+                        <!-- Envoie les infos du vol pour prédiction -->
+                        <input type="hidden" name="compagnie" value="{{ vol.compagnie }}">
+                        <input type="hidden" name="numero" value="{{ vol.numero }}">
+                        <input type="hidden" name="date_vol" value="{{ vol.date }}">
+                        <input type="hidden" name="depart" value="{{ vol.depart }}">
+                        <input type="hidden" name="arrivee" value="{{ vol.arrivee }}">
+                        <input type="hidden" name="heure_depart" value="{{ vol.heure_depart }}">
+                        <input type="hidden" name="heure_arrivee" value="{{ vol.heure_arrivee }}">
+                        <input type="hidden" name="aircraft" value="{{ vol.aircraft }}">
+                        <button type="submit">Prédire</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+<script src="{{ url_for('static', filename='js/selection.js') }}"></script>

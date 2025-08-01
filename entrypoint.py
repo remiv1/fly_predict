@@ -37,8 +37,10 @@ def initialize_data():
     """Initialise le module de données."""
     log("Initialisation des données...", EP_LOG)
     try:
-        # L'import devrait maintenant fonctionner car la config est déjà chargée
-        from src import data
+        from src.data import make_dataset    # type: ignore
+        airports_file, flights_files = make_dataset.initialize_data()
+        flights_files = make_dataset.inject_data(airports_file, flights_files)
+        make_dataset.manage_data_files(flights_files)
         log("Module 'data' initialisé avec succès.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors de l'initialisation des données : {e}", EP_LOG)
@@ -50,7 +52,7 @@ def initialize_models():
     """Initialise les modèles de base de données."""
     log("Initialisation des modèles...", EP_LOG)
     try:
-        from src import models
+        from src import models  # type: ignore
         log("Module 'models' initialisé avec succès.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors de l'initialisation des modèles : {e}", EP_LOG)
@@ -64,9 +66,8 @@ def start_apis():
     log("Démarrage des APIs...", EP_LOG)
     try:
         # Utilise des chemins relatifs au WORKDIR
-        subprocess.Popen(["uvicorn", "src.small_api.small_api:app", "--host", "0.0.0.0", "--port", "8000"])
-        subprocess.Popen(["uvicorn", "src.big_api.big_api:app", "--host", "0.0.0.0", "--port", "8001"])
-        log("APIs démarrées avec succès sur les ports 8000 et 8001.", EP_LOG)
+        subprocess.Popen(["uvicorn", "src.api.big_api:app", "--host", "0.0.0.0", "--port", "8000"])
+        log("API démarrée avec succès sur le port 8000.", EP_LOG)
     except Exception as e:
         log(f"Erreur lors du démarrage des APIs : {e}", EP_LOG)
         exit(1)
@@ -82,6 +83,6 @@ if __name__ == "__main__":
     # Boucle pour maintenir le conteneur en vie
     try:
         while True:
-            pass
+            pass    # type: ignore
     except KeyboardInterrupt:
         log("Arrêt du conteneur demandé.", EP_LOG)

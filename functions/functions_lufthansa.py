@@ -5,9 +5,9 @@ import time
 from typing import Any
 from functions import functions_time_weather as f_tw
 from logs import log
+from functions import DATA_LOG, CONFIG_LOG
 
-DATA_LOG = 'data.log'
-CONFIG_LOG = 'config.log'
+
 
 def get_lufthansa_access_token() -> str:
     '''

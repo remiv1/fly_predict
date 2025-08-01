@@ -7,14 +7,11 @@ from pyspark.sql import SparkSession
 from pyspark.sql.functions import col, to_date, year
 from os import makedirs, listdir, remove as remove_file
 from os.path import abspath, dirname, join as join_os, exists as exists_os, basename
-from functions import functions_lufthansa as f_l
-from functions import functions_chargement as f_c
+from functions import functions_lufthansa as f_l, functions_chargement as f_c, DATA_LOG, AIRPORT_FILE
 from functions.functions_time_weather import int_to_time, time_to_string
 from typing import Any, Tuple, List
 from logs import log
 
-DATA_LOG = 'data.log'
-AIRPORT_FILE = 'airports.parquet'
 
 # Fonction de traitement d'un fichier d'aeroports (csv)
 def airports_process(airports_file: str) -> str:
@@ -80,10 +77,6 @@ def airports_process(airports_file: str) -> str:
     # Retourne le chemin du fichier parquet traité
     return parquet_file_name
 
-
-# Fonction pour ajouter un aéroport à un fichier parquet
-# Cette fonction prend en entrée le nom du fichier parquet, les informations de l'aéroport,
-# et ajoute une nouvelle entrée pour l'aéroport dans le fichier parquet.
 
 # Ajout d'aéroports au fichier parquet en fonction des codes IATA par liste
 def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
@@ -151,8 +144,6 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
 
     return return_value
 
-# Récupération des aéroports manquants dans le fichier de vols et dans le fichier des aéroports
-
 
 def airports_get_missing(flights_file: str, airport_file: str) -> list[str]:  # type: ignore
     '''
@@ -177,8 +168,6 @@ def airports_get_missing(flights_file: str, airport_file: str) -> list[str]:  # 
     lost_airports = df_flights[~df_flights['Origin'].isin(df_airports['iata'])]['Origin'].unique()  # type: ignore
     log(f'Nombre d\'aéroports manquants : {len(lost_airports)}', DATA_LOG)  # type: ignore
     return lost_airports.tolist()  # type: ignore
-
-# Création de la fonction de transformation des données de vols et d'aéroports
 
 
 def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = True) -> Tuple[pd.DataFrame, bool, str]:
@@ -264,7 +253,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         'CRSArrTime', 'DepTime', 'ArrTime',
         'Distance', 'IATA_Code_Marketing_Airline',
         'IATA_Code_Operating_Airline', 'Tail_Number', 'TaxiOut',
-        'TaxiIn', 'WheelsOff', 'WheelsOn'
+        'TaxiIn', 'WheelsOff', 'WheelsOn', 'ArrDelay', 'DepDelay'
     ]
     df_flights = df_flights.select(*flights_columns)
     # Rénomage des colonnes pour plus de clarté
@@ -286,7 +275,9 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
         'TaxiOut': 'tps_avant_decollage',
         'TaxiIn': 'tps_apres_aterrissage',
         'WheelsOff': 'heure_decollage',
-        'WheelsOn': 'heure_aterrissage'
+        'WheelsOn': 'heure_aterrissage',
+        'DepDelay': 'retard_depart',
+        'ArrDelay': 'retard_arrivee'
     }
     df_flights = df_flights.withColumnsRenamed(flights_columns_renamed)
 
@@ -323,7 +314,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     df_flights_completed = df_flights.join(
         df_airports,
         df_flights['origine'] == df_airports['iata'],
-        how='inner',
+        how='inner'
     ).withColumnsRenamed(airports_columns_renamed_o).join(
         df_airports,
         df_flights['destination'] == df_airports['iata'],
@@ -365,7 +356,7 @@ def get_flight_geo_info(flights_file: str, airports_file: str, error: bool = Tru
     return df, error, file_path
 
 
-def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFrame, str]:
+def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = True) -> Tuple[pd.DataFrame, str]:
     '''
     Traite un fichier parquet de données de vols pour nettoyer les informations:
     - Supprime les doublons en gardant la ligne la plus complète
@@ -389,6 +380,7 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     '''
 
     # Nombre d'entrées avant le traitement
+    log(f"Traitement du fichier : {filename}", DATA_LOG)
     _initial_count = df.shape[0]
 
     # Création d'une variable de comparaison pour les doublons
@@ -411,24 +403,47 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     data_to_fill = [
         'depart', 'arrivee',
         'tps_avant_decollage', 'tps_apres_aterrissage',
-        'heure_decollage', 'heure_aterrissage', 'depart_prevu', 'arrivee_prevue'
+        'heure_decollage', 'heure_aterrissage', 'depart_prevu',
+        'arrivee_prevue', 'retard_depart', 'retard_arrivee'
     ]
     data_to_date = ['date_vol']
     data_to_time = [
         'depart_prevu', 'arrivee_prevue', 'depart', 'arrivee', 'tps_avant_decollage',
         'tps_apres_aterrissage', 'heure_decollage', 'heure_aterrissage'
     ]
+    data_outliers = ['retard_depart', 'retard_arrivee']
+
+    # Gestion des outliers sur les retards
+    for column in data_outliers:
+        Q1 = df[column].quantile(0.25)  # type: ignore
+        Q3 = df[column].quantile(0.75)  # type: ignore
+        IQR = Q3 - Q1
+        df[f'is_outlier_{column}'] = (
+            (df[column] < (Q1 - 1.5 * IQR)) |
+            (df[column] > (Q3 + 1.5 * IQR))
+        )
+    df = df[df[[f'is_outlier_{col}' for col in data_outliers]].any(axis=1) == False]
+    log(f"Nombre d'outliers supprimés : {df.shape[0] - _initial_count}", DATA_LOG)
 
     # Gestion des données manquantes. Les immat manquantes sont remplacées par 'UNKNOWN'
     df['immat'] = df['immat'].fillna('UNKNOWN')  # type: ignore
     for column in data_to_fill:
-        df[column] = df[column].fillna(0).astype(int)  # type: ignore
+        try:
+            df[column] = df[column].fillna(0).astype(int)  # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en entier : {e}", DATA_LOG)
 
     for column in data_to_time:
-        df[column] = df[column].apply(int_to_time).fillna(pd.Timedelta(0))    # type: ignore
+        try:
+            df[column] = df[column].apply(int_to_time).fillna(pd.Timedelta(0))    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en temps : {e}", DATA_LOG)
 
     for column in data_to_date:
-        df[column] = pd.to_datetime(df[column], format='%Y-%m-%d')    # type: ignore
+        try:
+            df[column] = pd.to_datetime(df[column], format='%Y-%m-%d')    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en date : {e}", DATA_LOG)
 
     # Suppression de la colonne 'immat' dans la liste de référence des colonnes de comparaison
     _colonnes_comparaison.pop(-1)
@@ -436,68 +451,72 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
     # Création d'une colonne 'jumeau' pour indiquer les vols 'code-share' au modèle
     df['est_jumeau'] = df.duplicated(subset=_colonnes_comparaison, keep=False)  # type: ignore
 
+
     # Suppression des dernières lignes avec des NaNs (en général 0 à 9 lignes)
-    df = df.dropna()  # type: ignore
+    if initial:
+        df = df.dropna()  # type: ignore
 
-    # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
-    if 'immat' in df.columns:
-        df['immat'] = df['immat'].astype(str)
+        # Conversion de immat en chaîne de caractères si elle existe dans le DataFrame
+        if 'immat' in df.columns:
+            df['immat'] = df['immat'].astype(str)
 
-    # Conversion des chaînes de caractères en minuscules
-    # pas de conversion en miniscules pour conserver les majuscules des codes IATA entre autres
+        # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
+        df['duree_vol'] = np.where(
+            df['arrivee'] < df['depart'],
+            df['arrivee'] - df['depart'] + pd.Timedelta(days=1),
+            df['arrivee'] - df['depart']
+        )
+        df['duree_prevue'] = np.where(
+            df['arrivee_prevue'] < df['depart_prevu'],
+            df['arrivee_prevue'] - df['depart_prevu'] + pd.Timedelta(days=1),
+            df['arrivee_prevue'] - df['depart_prevu']
+        )
 
-    # Création d'une colonne 'duree_vol' pour la durée du vol et 'duree_prevue' pour la durée prévue initialement
-    df['duree_vol'] = np.where(
-        df['arrivee'] < df['depart'],
-        df['arrivee'] - df['depart'] + pd.Timedelta(days=1),
-        df['arrivee'] - df['depart']
-    )
-    df['duree_prevue'] = np.where(
-        df['arrivee_prevue'] < df['depart_prevu'],
-        df['arrivee_prevue'] - df['depart_prevu'] + pd.Timedelta(days=1),
-        df['arrivee_prevue'] - df['depart_prevu']
-    )
+        # Vérification des valeurs négatives dans 'duree_vol'
+        valeurs_negatives: pd.DataFrame = df.loc[df['duree_vol'] < pd.Timedelta(0)]
+        if not valeurs_negatives.empty:
+            log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
+            log(valeurs_negatives[['date_vol', 'origine', 'destination',
+                'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
 
-    # Vérification des valeurs négatives dans 'duree_vol'
-    valeurs_negatives: pd.DataFrame = df.loc[df['duree_vol'] < pd.Timedelta(0)]
-    if not valeurs_negatives.empty:
-        log('Valeurs négatives dans \'duree_vol\':', DATA_LOG)
-        log(valeurs_negatives[['date_vol', 'origine', 'destination',
-            'depart', 'arrivee', 'duree_vol']], DATA_LOG)  # type: ignore
+        val_neg: pd.DataFrame = df.loc[df['duree_prevue'] < pd.Timedelta(0)]
+        if not val_neg.empty:
+            log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
+            log(val_neg[['date_vol', 'origine', 'destination', 'depart_prevu',
+                'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
 
-    val_neg: pd.DataFrame = df.loc[df['duree_prevue'] < pd.Timedelta(0)]
-    if not val_neg.empty:
-        log('Valeurs négatives dans \'duree_prevue\':', DATA_LOG)
-        log(val_neg[['date_vol', 'origine', 'destination', 'depart_prevu',
-            'arrivee_prevue', 'duree_prevue']], DATA_LOG)    # type: ignore
+        # Calcul des vitesses et détection des outliers
+        df['vitesse_presumee'] = df['distance'] / df['duree_vol'].dt.total_seconds() * 3600  # en miles/h
+        Q1 = df['vitesse_presumee'].quantile(0.25)   # type: ignore
+        Q3 = df['vitesse_presumee'].quantile(0.75)   # type: ignore
+        IQR = Q3 - Q1   # type: ignore
 
-    # Calcul des vitesses et détection des outliers
-    df['vitesse_presumee'] = df['distance'] / df['duree_vol'].dt.total_seconds() * 3600  # en miles/h
-    Q1 = df['vitesse_presumee'].quantile(0.25)   # type: ignore
-    Q3 = df['vitesse_presumee'].quantile(0.75)   # type: ignore
-    IQR = Q3 - Q1
+        # Détection des outliers
+        df['is_outlier'] = (
+            (df['vitesse_presumee'] < (Q1 - 1.5 * IQR)) |
+            (df['vitesse_presumee'] > (Q3 + 1.5 * IQR))
+        )
 
-    # Détection des outliers
-    df['is_outlier'] = (
-        (df['vitesse_presumee'] < (Q1 - 1.5 * IQR)) |
-        (df['vitesse_presumee'] > (Q3 + 1.5 * IQR))
-    )
+        # Recalcul de l'arrivée du vol pour les outliers
+        df.loc[df['is_outlier'], 'arrivee'] = (
+            df.loc[df['is_outlier'], 'depart'] +
+            df.loc[df['is_outlier'], 'duree_prevue'].apply(lambda x: timedelta(seconds=x.total_seconds()))    # type: ignore
+        )
 
-    # Recalcul de l'arrivée du vol pour les outliers
-    df.loc[df['is_outlier'], 'arrivee'] = (
-        df.loc[df['is_outlier'], 'depart'] +
-        df.loc[df['is_outlier'], 'duree_prevue'].apply(lambda x: timedelta(seconds=x.total_seconds()))    # type: ignore
-    )
-
-    # Suppression des colonnes inutiles après traitement
-    colonnes_a_supprimer: list[str] = [
-        'is_outlier', 'vitesse_presumee', 'duree_prevue', 'duree_vol'
-    ]
-    df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
+        # Suppression des colonnes inutiles après traitement
+        colonnes_a_supprimer: list[str] = [
+            'is_outlier', 'vitesse_presumee', 'duree_prevue',
+            'duree_vol', 'is_outlier_retard_depart', 'is_outlier_retard_arrivee'
+        ]
+        df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
 
     # Conversion des colonnes de type heure en chaîne de caractères
     for column in data_to_time:
-        df[column] = df[column].fillna(pd.Timedelta(0)).apply(time_to_string).astype(str)    # type: ignore
+        try:
+            df[column] = df[column].fillna(pd.Timedelta(0)).apply(time_to_string).astype(str)    # type: ignore
+        except Exception as e:
+            log(f"Erreur lors de la conversion de {column} en chaîne de caractères : {e}", DATA_LOG)
+            continue
 
     # Nombre d'entrées après le traitement
     _final_count = df.shape[0]
@@ -516,6 +535,7 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str) -> Tuple[pd.DataFr
 
     # Retour de la fonction
     return df, output_path
+
 
 def init_processed_data() -> Tuple[str, list[str]]:
     '''Initialise le dossier de données et crée un log de départ pour le traitement des données
@@ -574,12 +594,14 @@ def init_processed_data() -> Tuple[str, list[str]]:
                     flights_return.append(gold_flight_file)
                     shutil.rmtree(silver_flights_file)
                     break
+            # Sinon, on procède au traitement final du DataFrame
             else:
                 _, gold_flight_file = process_flight_dataframe(df, silver_flights_file)
                 flights_return.append(gold_flight_file)
 
     log('Traitement des données de vols terminé.', DATA_LOG)
     return airports, flights_return
+
 
 def create_flights_dataset(flights_files: list[str]) -> bool:
     '''Crée un fichier de données unique à partir des fichiers de vols traités.
@@ -619,6 +641,7 @@ def create_flights_dataset(flights_files: list[str]) -> bool:
     except Exception as e:
         log(f"Erreur lors de la création du fichier de données : {e}", DATA_LOG)
         return False
+
 
 def remove_raw_data_files() -> List[bool]:
     '''Supprime les fichiers bruts de données pour libérer de l'espace disque.

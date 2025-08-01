@@ -1,12 +1,26 @@
 FROM python:3.11-bullseye
 
+# Dockerfile pour l'API Python
 RUN apt-get update && \
     apt-get install -y --no-install-recommends openjdk-17-jdk && \
+    apt-get install -y cron curl && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Définir JAVA_HOME pour Java 17
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ENV PATH="$JAVA_HOME/bin:$PATH"
+
+# Création du fichier crontab
+RUN echo "0 12 * * * curl -X POST http://localhost:8000/inject-lufthansa-flights >> /var/log/lufthansa-cron.log 2>&1" > /etc/cron.d/lufthansa-cron
+
+# Définition des permissions pour le fichier crontab
+RUN chmod 0644 /etc/cron.d/lufthansa-cron
+
+# Application des tâches cron
+RUN crontab /etc/cron.d/lufthansa-cron
+
+# Créer le fichier de log pour cron
+RUN touch /var/log/lufthansa-cron.log
 
 # Création du répertoire de l'application
 WORKDIR /app
@@ -26,5 +40,5 @@ COPY .env .env
 # Copie du script de démarrage
 COPY entrypoint.py entrypoint.py
 
-#Lancement de l'application
-CMD ["python3", "entrypoint.py"]
+# Lancement de cron ET de l'application
+CMD ["bash", "-c", "service cron start && python3 entrypoint.py"]

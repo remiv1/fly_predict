@@ -14,7 +14,16 @@ KAGGLE_API_USERNAME=username
 KAGGLE_API_SECRET=secret_api_kaggle
 
 # Base de données
+DB_ROOT_PASSWORD=mdp_root
 DB_USER=api_user_airlines
 DB_PASSWORD=mdp_bdd_mysql
 DB_HOST=bdd-container
 DB_NAME=airlines
+DB_PORT=3306
+
+# MongoDB pour les logs
+MONGO_INITDB_ROOT_USERNAME=log_user_db
+MONGO_INITDB_ROOT_PASSWORD=mot_de_passe_a_modifier
+MONGO_INITDB_DATABASE=logDB
+MONGO_HOST=log-container
+MONGO_PORT=27017

@@ -1,0 +1,9 @@
+FROM mongo:latest
+
+# Copie le script d'initialisation
+COPY ./mongo/init-mongo.js /docker-entrypoint-initdb.d/
+
+# Variables d’environnement
+ENV MONGO_INITDB_DATABASE=ma_base
+ENV MONGO_INITDB_ROOT_USERNAME=admin
+ENV MONGO_INITDB_ROOT_PASSWORD=secret

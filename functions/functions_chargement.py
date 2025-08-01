@@ -6,9 +6,7 @@ import shutil
 from dotenv import load_dotenv  # type: ignore
 import json
 from logs import log
-
-DATA_LOG = 'data.log'
-
+from functions import DATA_LOG
 
 def download_data(source: str, format: str) -> list[str]:
     '''

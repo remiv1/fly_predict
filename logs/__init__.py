@@ -1,10 +1,9 @@
 from os.path import dirname, join as join_os
 from os import makedirs
 from datetime import datetime
-import logs
 
 # Chemin du dossier de logs
-LOG_DIR = dirname(logs.__file__)
+LOG_DIR = dirname(__file__)
 makedirs(LOG_DIR, exist_ok=True)
 
 # Fonction générique pour écrire dans un fichier de log spécifique

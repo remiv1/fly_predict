@@ -52,3 +52,7 @@ pyarrow==20.0.0
 # modèles de machine learning
 scikit-learn==1.4.0
 joblib==1.3.2
+
+# MongoDB
+pymongo==4.13.2
+dnspython==2.7.0

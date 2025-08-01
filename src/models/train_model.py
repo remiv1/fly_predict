@@ -5,12 +5,8 @@ from sklearn.multioutput import MultiOutputRegressor
 from typing import Any, List
 from logs import log
 import numpy as np
-import data
 from datetime import date
-
-DATA_FILE = join_os(dirname(data.__file__), 'processed', 'flights.parquet')
-COL_HEURES = ['depart', 'arrivee', 'depart_prevu', 'arrivee_prevue', 'heure_decollage', 'heure_aterrissage']
-MODEL_LOG = 'models.log'
+from src import MODEL_LOG, FORMAT_DATE
 
 def create_classification_model(
                         X_train: np.ndarray[Any, Any],
@@ -31,14 +27,15 @@ def create_classification_model(
             class_weight='balanced_subsample',  # type: ignore
             max_depth=15,
             min_samples_leaf= 100,
-            random_state=42
+            random_state=42,
+            max_features='sqrt'
         )
 
         # Entraînement du modèle
         model.fit(X_train, y_train) # type: ignore
 
         # Sauvegarde du modèle
-        output_file = f'{date.today().strftime("%Y-%m-%d")}_model_class.joblib'
+        output_file = f'{date.today().strftime(FORMAT_DATE)}_model_class.joblib'
         output_file = join_os(dirname(__file__), output_file)
         dump(model, output_file)  # type: ignore
 
@@ -75,7 +72,7 @@ def create_regression_model(
         model.fit(X_train, y_train) # type: ignore
 
         # Sauvegarde du modèle
-        output_file = f'{date.today().strftime("%Y-%m-%d")}_model_regress.joblib'
+        output_file = f'{date.today().strftime(FORMAT_DATE)}_model_regress.joblib'
         output_file = join_os(dirname(__file__), output_file)
         dump(model, output_file)  # type: ignore
 

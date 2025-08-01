@@ -1,0 +1,13 @@
+<div>
+    {% for user in users %}
+        <div class="user-card">
+            <h3>{{ user.prenom }} {{ user.nom }}</h3>
+            <p>Email: {{ user.email }}</p>
+            <p>Identifiant: {{ user.identifiant }}</p>
+            <p>Rôle: {{ user.role }}</p>
+        </div>
+    {% endfor %}
+    {% if not users %}
+        <p>Aucun utilisateur trouvé.</p>
+    {% endif %}
+</div>

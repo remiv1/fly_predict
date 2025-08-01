@@ -31,11 +31,13 @@ services:
       - ./src:/app/src
       - ./logs:/app/logs
       - ./data:/app/data
+    ports:
+      - "8000:8000"
     depends_on:
       bdd-container:
         condition: service_healthy
-    ports:
-      - "8000:8000"
+      log-container:
+        condition: service_healthy
     restart: always
 
   app-container:
@@ -48,10 +50,37 @@ services:
     depends_on:
       bdd-container:
         condition: service_healthy
+      log-container:
+        condition: service_healthy
     volumes:
-      - ./src/models:/app/models
-      - ./logs:/app/logs
+      - ./src/models:/interface/src/models
+      - ./src/features:/interface/src/features
+      - ./logs:/interface/logs
     restart: always
+
+  log-container:
+    build:
+      context: .
+      dockerfile: mongo/Dockerfile.mongo
+    container_name: log-container
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./mongo/mongod.conf:/etc/mongod.conf
+      - ./mongo/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js
+    command: ['mongod', '--config', '/etc/mongod.conf']
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE}
+      MONGO_HOST: ${MONGO_HOST}
+      MONGO_PORT: ${MONGO_PORT}
+    healthcheck:
+      test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh localhost:27017/logs --quiet"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
 
 volumes:
   db_data:

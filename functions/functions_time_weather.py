@@ -7,8 +7,7 @@ from datetime import datetime, timedelta
 import os
 from dotenv import load_dotenv
 from logs import log
-
-DATA_LOG = 'data.log'
+from functions import DATA_LOG
 
 
 def convert_timedelta(df: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
@@ -94,8 +93,23 @@ def periode_jour(h: str) -> str:
 
 
 def time_to_float(time_str: pd.Timestamp) -> float:
+    '''
+    Convertit une chaîne de caractères représentant une heure au format 'HH:MM:SS'
+    en un nombre décimal représentant le nombre d'heures.
+    ---------------
+    :param time_str: Heure au format 'HH:MM:SS'
+    :type time_str: pd.Timestamp
+    ---------------
+    :return: Nombre d'heures en format décimal
+    :rtype: float
+    ---------------
+    Exemple:
+    >>> time_to_float('12:30:00')
+    12.5
+    '''
     h, m, s = map(int, time_str.split(':')) # type: ignore
     return h * 60 + m + s / 60
+
 
 def get_altitude(latitude: float, longitude: float) -> float:
     '''
@@ -137,7 +151,7 @@ def get_altitude(latitude: float, longitude: float) -> float:
         raise ValueError(f"Error fetching elevation data: {response.status_code} - {response.text}")
 
 
-def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:
+def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.DataFrame:   # type: ignore
     '''
     Récupère les données météorologiques pour une localisation donnée à une heure et une date spécifique.
 
@@ -155,13 +169,12 @@ def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.D
 
     # Modification de l'heure en arrondissant à l'heure la plus proche
     hour = datetime.strptime(hour, '%H:%M:%S')  # type: ignore
-    hour = hour.replace(minute=0,
+    hour: datetime = hour.replace(minute=0,
                         second=0) + timedelta(hours=1) if hour.minute >= 30 else hour.replace(minute=0,
                                                                                               second=0)  # type: ignore
     hour = hour.strftime('%H:%M:%S')    # type: ignore
 
-    # Make sure all required weather variables are listed here
-    # The order of variables in hourly or daily is important to assign them correctly below
+    # Récupération des données météorologiques par l'API Open-Meteo
     URL_METEO = os.getenv('METEO_API_URL')
     params: dict[str, Any] = {
         "latitude": latitude,
@@ -181,10 +194,10 @@ def recup_meteo(latitude: float, longitude: float, date: str, hour: str) -> pd.D
     }
     responses = openmeteo.weather_api(URL_METEO, params=params)   # type: ignore
 
-    # Process first location. Add a for-loop for multiple locations or weather models
+    # Récupération de la première localisation dans la réponse
     response = responses[0]
 
-    # Process hourly data. The order of variables needs to be the same as requested.
+    # Récupération des données horaires
     hourly = response.Hourly()
     hourly_temperature_2m = hourly.Variables(0).ValuesAsNumpy()             # type: ignore
     hourly_rain = hourly.Variables(1).ValuesAsNumpy()                       # type: ignore

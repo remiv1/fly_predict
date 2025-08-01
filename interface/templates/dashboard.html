@@ -1,0 +1,129 @@
+{% block extra_css %}
+<style>
+    .dashboard-container {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        padding: 30px;
+        border-radius: 15px;
+        margin: 20px auto;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+    
+    .dashboard-title {
+        color: #2c3e50;
+        text-align: center;
+        margin-bottom: 30px;
+        font-weight: 600;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+    }
+    
+    .chart-container {
+        background: white;
+        border-radius: 10px;
+        padding: 25px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+        margin: 20px 0;
+    }
+    
+    .alert-dashboard {
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        font-weight: 500;
+    }
+    
+    .alert-danger {
+        background: linear-gradient(135deg, #ff6b6b, #feca57);
+        color: white;
+        border: none;
+    }
+    
+    .alert-info {
+        background: linear-gradient(135deg, #74b9ff, #0984e3);
+        color: white;
+        border: none;
+    }
+</style>
+{% endblock %}
+
+<div class="dashboard-container">
+    <h2 class="dashboard-title">📊 Tableau de bord</h2>
+    {% if error %}
+        <div class="alert alert-danger alert-dashboard">
+            <p><strong>⚠️ Erreur lors du chargement des données :</strong> {{ error }}</p>
+        </div>
+    {% elif chart_data %}
+        <div class="chart-container">
+            <h3 style="text-align: center; color: #2c3e50; margin-bottom: 20px;">📈 Activité des utilisateurs par jour</h3>
+            <canvas id="activityChart" width="400" height="200"></canvas>
+        </div>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var ctx = document.getElementById('activityChart').getContext('2d');
+                var chartData = JSON.parse('{{ chart_data | safe }}');
+                var myChart = new Chart(ctx, {
+                    type: 'line',
+                    data: chartData,
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Évolution de l\'activité des utilisateurs',
+                                font: {
+                                    size: 16,
+                                    weight: 'bold'
+                                },
+                                color: '#2c3e50'
+                            },
+                            legend: {
+                                labels: {
+                                    color: '#2c3e50'
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: 'Nombre d\'activités',
+                                    color: '#2c3e50',
+                                    font: {
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: '#e9ecef'
+                                },
+                                ticks: {
+                                    color: '#6c757d'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: 'Date',
+                                    color: '#2c3e50',
+                                    font: {
+                                        weight: 'bold'
+                                    }
+                                },
+                                grid: {
+                                    color: '#e9ecef'
+                                },
+                                ticks: {
+                                    color: '#6c757d'
+                                }
+                            }
+                        }
+                    }
+                });
+            });
+        </script>
+    {% else %}
+        <div class="alert alert-info alert-dashboard">
+            <p><strong>📋 Aucune donnée de journal disponible pour le moment.</strong></p>
+            <p>Les données apparaîtront une fois que les utilisateurs commenceront à utiliser l'application.</p>
+        </div>
+    {% endif %}
+</div>

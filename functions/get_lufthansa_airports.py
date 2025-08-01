@@ -1,23 +1,20 @@
-from datetime import datetime, timedelta
-import time
+from datetime import datetime
 import requests
-import os
 import pandas as pd
 import math
-from dotenv import load_dotenv
+from typing import List, Dict, Any, Tuple
+from logs import log
+from os.path import join as join_os, dirname
+from functions import LOG_LUFTHANSA, CLIENT_ID, CLIENT_SECRET, BASE_API_URL
 
-load_dotenv()
 
-CLIENT_ID = os.getenv("API_KEY")
-CLIENT_SECRET = os.getenv("API_SECRET")
-
-def get_access_token():
+def get_access_token() -> str:
     """
     Récupère un token d'accès OAuth2 pour l'API Lufthansa.
     """
-    url = "https://api.lufthansa.com/v1/oauth/token"
+    url = f"{BASE_API_URL}/v1/oauth/token"
     headers = {"Content-Type": "application/x-www-form-urlencoded"}
-    data = {
+    data: Dict[str, Any] = {
         "client_id": CLIENT_ID,
         "client_secret": CLIENT_SECRET,
         "grant_type": "client_credentials"
@@ -26,7 +23,7 @@ def get_access_token():
     response.raise_for_status()
     return response.json()["access_token"]
 
-def get_all_airports(token, limit=100):
+def get_all_airports(token: str, limit: int = 100) -> Tuple[List[Dict[str, Any]], int, datetime]:
     """
     Récupère tous les aéroports connus par Lufthansa via l'API, en paginant les résultats.
     Args:
@@ -35,136 +32,98 @@ def get_all_airports(token, limit=100):
     Returns:
         list: Liste représentant les aéroports.
     """
-    url = "https://api.lufthansa.com/v1/references/airports"
+    log("Récupération des aéroports Lufthansa...", LOG_LUFTHANSA)
+    url = f"{BASE_API_URL}/references/airports"
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json"
     }
-    airports = []
-    offset = 0
-    while True:
-        time.sleep(2)  # Respecter le quota de 1000 requêtes par heure
+
+    # Création des variables pour la pagination
+    airports: List[Dict[str, Any]] = []
+    offset, calls = 0, 0
+    not_last_airport = True
+    initial_time_hour, initial_time_second = datetime.now(), datetime.now()
+    requests_per_second, requests_per_hour = 0, 0
+
+    # Boucle pour récupérer les aéroports par lots
+    while not_last_airport:
+        from functions.lufthansa_api import limits_respect
+
+        # Validation des limites de requêtes
+        log(f"Récupération des aéroports, offset: {offset}, limit: {limit}", LOG_LUFTHANSA)
+        requests_per_second, requests_per_hour, initial_time_second, initial_time_hour = limits_respect(
+            requests_per_second, requests_per_hour, initial_time_second, initial_time_hour)
         params = {"limit": limit, "offset": offset}
         response = requests.get(url, headers=headers, params=params)
-        response.raise_for_status()
-        data = response.json()
-        airport_list = data.get("AirportResource", {}).get("Airports", {}).get("Airport", [])
-        if not airport_list:
-            break
-        airports.extend(airport_list)
-        # Affichage pour debug
-        print(f"Récupérés : {len(airport_list)} aéroports (offset={offset})")
-        if len(airport_list) < limit:
-            break
-        offset += limit
-    print(f"Total récupéré : {len(airports)} aéroports.")
-    return airports
 
-def save_airport_codes(airports, filename="lufthansa_airports.csv"):
+        # Mise à jour des compteurs de requêtes
+        requests_per_second += 1
+        requests_per_hour += 1
+        calls += 1
+
+        # Lève une exception si la réponse n'est pas valide
+        response.raise_for_status()
+
+        # Récupération des données JSON
+        data = response.json().get("AirportResource", {}).get("Airports", {}).get("Airport", [])
+
+        # Vérification que nous cherchons les derniers aéroports
+        if len(data) < limit:
+            not_last_airport = False
+
+        # Ajout des aéroports à la liste
+        for d in data:
+            # Vérification de la présence du code aéroport
+            if not d.get("AirportCode"):
+                not_last_airport = False
+                break
+
+            # Création d'un dictionnaire pour l'aéroport et remplissage du dictionnaire
+            airport_concat: Dict[str, Any] = {}
+            airport_concat['AirportCode'] = d["AirportCode"]
+            airport_concat['latitude'] = d.get("Position", {}).get("Coordinate", {}).get("Latitude")
+            airport_concat['longitude'] = d.get("Position", {}).get("Coordinate", {}).get("Longitude")
+            log(f"Aéroport récupéré: {airport_concat}", LOG_LUFTHANSA)
+            airports.extend([airport_concat])
+        offset += limit
+    return airports, requests_per_hour, initial_time_hour
+
+def save_airport_codes(airports: List[Dict[str, Any]],
+                       filename: str="valid_lufthansa_airports_partial.csv")-> None:    # type: ignore 
     """
     Extrait les codes d'aéroports et les sauvegarde dans un fichier CSV.
     Args:
         airports (list): Liste de dictionnaires d'aéroports.
         filename (str): Nom du fichier CSV de sortie.
     """
-    codes = [a.get("AirportCode") for a in airports if a.get("AirportCode")]
-    df = pd.DataFrame({"AirportCode": codes})
+    import data
+    filename: str = join_os(dirname(data.__file__), 'processed', filename)
+    codes = [a.get("AirportCode") for a in airports]
+    latitudes = [a.get("latitude") for a in airports]
+    longitudes = [a.get("longitude") for a in airports]
+    df = pd.DataFrame({
+        "AirportCode": codes,
+        "Latitude": latitudes,
+        "Longitude": longitudes
+    })
+
+    # Enregistrement du fichier CSV
     df.to_csv(filename, index=False)
     print(f"{len(codes)} codes d'aéroports enregistrés dans {filename}")
 
 
-def airport_is_supported(airport_code, token, date):
-    url = f"https://api.lufthansa.com/v1/operations/flightstatus/departures/{airport_code}/{date}"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json"
-    }
-
-    response = requests.get(url, headers=headers)
-    
-    print(response.text)
-
-    if response.status_code == 404 or response.status_code == 400:
-        return False
-    response.raise_for_status()
-    return True
-
-def filter_supported_airports(token, airport_codes, date):
-    supported = []
-    for i, code in enumerate(airport_codes):
-        print(f"[{i+1}/{len(airport_codes)}] Test de {code}...", end=' ')
-        try:
-            if airport_is_supported(code, token, date):
-                print("Supporté")
-                supported.append(code)
-            else:
-                print("Non supporté")
-        except Exception as e:
-            print(f"Erreur pour {code} :", e)
-        time.sleep(3.6)  # respecter quota 1000/h
-    return supported
-
-def save_airport_codes(codes, filename="valid_lufthansa_airports.csv"):
-    df = pd.DataFrame({"AirportCode": codes})
-    df.to_csv(filename, index=False)
-    print(f"{len(codes)} aéroports valides sauvegardés dans {filename}")
-
-
-def main():
-    """
-    Point d'entrée du script : authentification, récupération et sauvegarde des aéroports.
-    """
-    token = get_access_token()
-    # airports = get_all_airports(token)
-    # save_airport_codes(airports)
-    
-    df = pd.read_csv("lufthansa_airports.csv")
-    airport_codes = df["AirportCode"].dropna().unique().tolist()
-
-    # Date utilisée pour le test (peu importe laquelle, tant qu’elle est valide)
-    date_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
-
-    valid_codes = filter_supported_airports(token, airport_codes, date_str)
-    save_airport_codes(valid_codes)
-
-def get_airport_coordinates(airport_code, token):
-    """
-    Récupère les coordonnées géographiques d'un aéroport.
-    Args:
-        airport_code (str): Code de l'aéroport.
-        token (str): Token d'accès OAuth2.
-    Returns:
-        tuple: Latitude et longitude de l'aéroport.
-    """
-    url = f"https://api.lufthansa.com/v1/references/airports/{airport_code}"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Accept": "application/json"
-    }
-    response = requests.get(url, headers=headers)
-    response.raise_for_status()
-    data = response.json()
-    airport = data.get("AirportResource", {}).get("Airports", {}).get("Airport", {})
-    
-    latitude = airport.get("Position", {}).get("Latitude")
-    longitude = airport.get("Position", {}).get("Longitude")
-    
-    return latitude, longitude
-
-def calcul_distance(lat1, lon1, lat2, lon2):
+def calcul_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """
     Calcule la distance entre deux points géographiques.
     """
-    RayonTerre = 6371  # Rayon de la Terre en km
+    RAYON_TERRE = 6371  # Rayon de la Terre en km
     
-    différence_lat = lat2 - lat1
-    différence_lon = lon2 - lon1
+    difference_lat = lat2 - lat1
+    difference_lon = lon2 - lon1
 
-    a = math.sin(différence_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(différence_lon / 2) ** 2
+    a = math.sin(difference_lat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(difference_lon / 2) ** 2
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     
-    distance = RayonTerre * c
+    distance = RAYON_TERRE * c
     return distance
-
-if __name__ == "__main__":
-    main()
