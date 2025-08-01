@@ -3,9 +3,11 @@ from models import User
 import hashlib
 from datetime import datetime
 from logs import log
+from logs.Logger import CustomLogger
 from constantes import LOGIN, ACCUEIL, USE_LOG
 
 bp: Blueprint = Blueprint('routes', __name__)
+lg: CustomLogger = CustomLogger()
 
 # route principale d'accueil
 @bp.route('/')
@@ -17,9 +19,16 @@ def accueil():
     '''
     # Si l'utilisateur est connecté, on affiche la page d'accueil avec son prénom et son nom
     if 'prenom' in session and 'nom' in session:
+        user_id = session['identifiant']
         prenom = session['prenom']
         nom = session['nom']
-        return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire")
+        if session['identifiant'] == 'remiv1':
+            type_session = 'admin'
+            lg.log_tracking(user_id=user_id, action="accueil_admin")
+        else:
+            type_session = 'user'
+            lg.log_tracking(user_id=user_id, action="accueil")
+        return render_template('accueil.html', prenom=prenom, nom=nom, contenu_en_cours="formulaire", type_session=type_session)
     # Si l'utilisateur n'est pas connecté, on l'envoie sur la page de connexion
     else:
         # Si l'utilisateur n'est pas connecté, on envoie sur la page de connexion
@@ -49,29 +58,30 @@ def login():
         if user and user.shaMdp == password:  # type: ignore
             # Authentification réussie
             session['identifiant'] = username
+            session['id'] = user.id
             session['prenom'] = user.Prenom
             session['nom'] = user.Nom
             session['mail'] = user.mail
             session['idsession'] = f'{user.id}-{datetime.now().strftime("%Y%m%d%H%M%S")}'
             user.falseTest = 0
             g.db_session.commit()
-            log(f'Ustilisateur {user.id} connecté avec succès. Session ID: {session["idsession"]}', USE_LOG)
+            lg.log_tracking(user_id=user.id, action="connexion")
             return redirect(url_for(ACCUEIL, nom=user.Nom, prenom=user.Prenom))
 
         # Absence d'utilisateur dans la base de données
         elif not user:
             # L'utilisateur n'existe pas
-            log(f'Utilisateur {username} non trouvé.', USE_LOG)
+            lg.log_tracking(user_id='-1', action='utilisateur_inexistant')
             mes = f'L\'utilisateur {username} n\'existe pas. Créez un compte.'
 
         # L'utilisateur existe mais le mot de passe est incorrect
         else:
-            log(f'Mot de passe incorrect pour l\'utilisateur {user.id}.', USE_LOG)
             # aucune tentative de connexion échouée précédemment
             if user.falseTest == '' or user.falseTest == 0:  # type: ignore
                 user.falseTest = 1
                 reste = 2
                 g.db_session.commit()
+                lg.log_tracking(user_id=user.id, action='mdp incorrect : 1ère tentative')
                 mes = f'Identifiant ou mot de passe incorrect. Il vous reste {reste} essais.'
 
             # l'utilisateur a déjà fait au moins deux tentatives de connexion échouées : blocage du compte
@@ -79,14 +89,15 @@ def login():
                 user.Locked = True
                 user.falseTest = 3
                 g.db_session.commit()
+                lg.log_tracking(user_id=user.id, action='mdp incorrect : compte bloqué')
                 mes = f'Votre compte {username} est bloqué. Contactez l\'administrateur.'
-                log(f'Compte {user.id} bloqué après 3 tentatives échouées.', USE_LOG)
 
             # l'utilisateur a fait une seule tentative de connexion échouée, ajout d'une seconde tentative
             else:
                 user.falseTest += 1  # type: ignore
                 reste = 3 - user.falseTest
                 g.db_session.commit()
+                lg.log_tracking(user_id=user.id, action=f'mdp incorrect : {user.falseTest}ème tentative')
                 mes = f'Identifiant ou mot de passe incorrect. Il vous reste {reste} essais.'
 
         # Redirection vers la page de connexion avec un message d'erreur
@@ -107,8 +118,9 @@ def logout():
     Déconnecte l'utilisateur en supprimant les informations de session et redirige vers la page de connexion.
     Cette route est accessible à tous les utilisateurs, même ceux qui ne sont pas connectés.
     '''
+    id_deconnecte = session['id']
     session.clear()
-    log(f'Utilisateur {session.get("identifiant", "inconnu")} déconnecté.', USE_LOG)
+    lg.log_tracking(user_id=id_deconnecte, action='deconnexion')
     # Redirection vers la page de connexion avec un message de succès
     return redirect(url_for(LOGIN, message='Vous avez été déconnecté avec succès.'))
 
@@ -150,7 +162,7 @@ def create_account():
             Locked=False)  # type: ignore
         g.db_session.add(user)
         g.db_session.commit()
-        log(f'Compte créé pour l\'utilisateur {identifiant}.', USE_LOG)
+        lg.log_tracking(user_id=user.id, action='compte créé')
         # Redirection vers la page de connexion avec un message de succès
         return redirect(url_for(LOGIN, message='Compte créé avec succès. Veuillez vous connecter.'))
 

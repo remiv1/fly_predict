@@ -9,8 +9,10 @@ def register_blueprints():
     """
     from routes_front import bp
     from routes_models import bp_back
+    from routes_dashboard import bp_board
     app.register_blueprint(bp)
     app.register_blueprint(bp_back)
+    app.register_blueprint(bp_board)
 
 app = Flask(__name__)
 

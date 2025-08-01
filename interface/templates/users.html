@@ -1,0 +1,21 @@
+<div class="tab-container">
+    <table>
+        <tr>
+            <th>Prénom</th>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Identifiant</th>
+        </tr>
+        {% for user in users %}
+            <tr>
+                <td>{{ user.Prenom }}</td>
+                <td>{{ user.Nom }}</td>
+                <td>{{ user.mail }}</td>
+                <td>{{ user.identifiant }}</td>
+            </tr>
+        {% endfor %}
+    </table>
+    {% if not users %}
+        <p>Aucun utilisateur trouvé.</p>
+    {% endif %}
+</div>

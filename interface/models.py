@@ -4,10 +4,13 @@ from typing import Dict, Any, List
 from datetime import datetime
 from database import Base, Session
 from logs import log
+import docker
+import psutil
 from constantes import USE_LOG
 
 from math import sin, cos, radians, atan2, sqrt
 import numpy as np
+from logs.Logger import CustomLogger
 
 def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     R = 6371  # Rayon de la Terre en kilomètres
@@ -281,3 +284,165 @@ class User(Base):
                 f"mail='{self.mail}', identifiant='{self.identifiant}', "
                 f"shaMdp='{self.shaMdp}', "
                 f"Début={self.Début}, Fin={self.Fin}, Locked={self.Locked})>")
+
+class DockerMonitor:
+    """
+    Classe pour surveiller l'état des conteneurs Docker.
+    Attributs :
+        - client (docker.DockerClient): Instance du client Docker.
+    """
+    lg = CustomLogger()
+    def __init__(self):
+        """
+        Initialise le moniteur Docker.
+        """
+        try:
+            # Détection automatique de l'environnement
+            if os.name == 'nt':  # Windows
+                # Essayer d'abord avec le socket par défaut
+                try:
+                    self.client = docker.from_env()
+                except:
+                    # Fallback vers TCP si configuré
+                    docker_host = os.getenv('DOCKER_HOST')
+                    if docker_host:
+                        self.client = docker.DockerClient(base_url=docker_host)
+                    else:
+                        # Essayer avec host.docker.internal
+                        self.client = docker.DockerClient(base_url='tcp://host.docker.internal:2376')
+            else:
+                # Unix/Linux
+                self.client = docker.from_env()
+                
+        except Exception as e:
+            print(f"Erreur connexion Docker: {e}")
+            self.client = None
+    
+    def get_container_stats(self) -> List[Dict[str, Any]]:
+        """
+        Récupère les statistiques des conteneurs Docker.
+        :return: Liste de dictionnaires contenant les statistiques des conteneurs.
+        """
+        if not self.client:
+            return []
+
+        container_stats: List[Dict[str, Any]] = []
+        try:
+            containers = self.client.containers.list()
+            for container in containers:
+                try:
+                    stats = container.stats(stream=False)
+
+                    # Calcul du CPU usage
+                    cpu_percent = self._calculate_cpu_percent(stats)
+
+                    # Calcul de la mémoire utilisée
+                    memory_usage = stats['memory_stats'].get('usage', 0)
+                    memory_limit = stats['memory_stats'].get('limit', 0)
+                    memory_percent = (memory_usage / memory_limit) * 100 if memory_limit > 0 else 0
+
+                    # Calcul du réseau
+                    network_stats = self._calculate_network_stats(stats)
+
+                    container_info = {
+                        'name': container.name,
+                        'id': container.id[:12],
+                        'status': container.status,
+                        'image': container.image.tags[0] if container.image.tags else 'N/A',
+                        'cpu_percent': round(cpu_percent, 2),
+                        'memory_usage_mb': round(memory_usage / (1024 * 1024), 2),
+                        'memory_limit_mb': round(memory_limit / (1024 * 1024), 2) if memory_limit > 0 else 0,
+                        'memory_percent': round(memory_percent, 2),
+                        'network_rx_mb': round(network_stats['rx'] / (1024 * 1024), 2),
+                        'network_tx_mb': round(network_stats['tx'] / (1024 * 1024), 2),
+                        'created': container.attrs['Created'],
+                        'ports': self._format_ports(container.ports)
+                    }
+                    container_stats.append(container_info)
+                except Exception as e:
+                    self.lg.log_debug(f"Erreur lors de la récupération des statistiques du conteneur {container.name}: {e}")
+        except Exception as e:
+            self.lg.log_debug(f"Erreur lors de la récupération des statistiques des conteneurs : {e}")
+        
+        return container_stats
+    
+    def _calculate_cpu_percent(self, stats: Dict[str, Any]) -> float:
+        """
+        Calcule le pourcentage d'utilisation du CPU.
+        :param stats: Dictionnaire contenant les statistiques du conteneur.
+        :return: Pourcentage d'utilisation du CPU.
+        """
+        try:
+            cpu_stats = stats['cpu_stats']
+            precpu_stats = stats['precpu_stats']
+
+            cpu_delta = cpu_stats['cpu_usage']['total_usage'] - precpu_stats['cpu_usage']['total_usage']
+            system_delta = cpu_stats['system_cpu_usage'] - precpu_stats['system_cpu_usage']
+
+            if system_delta > 0:
+                cpu_percent = (cpu_delta / system_delta) * len(cpu_stats['cpu_usage']['percpu_usage']) * 100
+                return cpu_percent
+        except (KeyError, TypeError, ZeroDivisionError) as e:
+            self.lg.log_debug(f"Clé manquante dans les statistiques du conteneur : {e}")
+        except Exception as e:
+            self.lg.log_debug(f"Erreur lors du calcul du pourcentage d'utilisation du CPU : {e}")
+        return 0.0
+
+    def _calculate_network_stats(self, stats: Dict[str, Any]) -> Dict[str, float]:
+        """
+        Calcule les statistiques réseau du conteneur.
+        :param stats: Dictionnaire contenant les statistiques du conteneur.
+        :return: Dictionnaire avec les données reçues (rx) et envoyées (tx).
+        """
+        try:
+            network_stats = stats['networks']
+            total_rx = sum(net['rx_bytes'] for net in network_stats.values())
+            total_tx = sum(net['tx_bytes'] for net in network_stats.values())
+            return {'rx': total_rx, 'tx': total_tx}
+        except KeyError as e:
+            self.lg.log_debug(f"Clé manquante dans les statistiques réseau du conteneur : {e}")
+            return {'rx': 0.0, 'tx': 0.0}
+        except Exception as e:
+            self.lg.log_debug(f"Erreur lors du calcul des statistiques réseau : {e}")
+            return {'rx': 0.0, 'tx': 0.0}
+
+    def _format_ports(self, ports: Dict[str, Any]) -> str:
+        """
+        Formate les ports du conteneur pour l'affichage.
+        :param ports: Dictionnaire des ports du conteneur.
+        :return: Chaîne de caractères formatée des ports.
+        """
+        if not ports:
+            return 'Aucun port exposé'
+        
+        port_list = []
+        for container_port, host_configs in ports.items():
+            if host_configs:
+                for config in host_configs:
+                    port_list.append(f"{config['HostPort']} : {container_port}")
+            else:
+                port_list.append(container_port)
+        
+        return ', '.join(port_list) if port_list else 'Aucun port exposé'
+    
+    def get_system_stats(self) -> Dict[str, Any]:
+        """
+        Récupère les statistiques système.
+        :return: Dictionnaire contenant les statistiques système.
+        """
+        try:
+            cpu_count = psutil.cpu_count(logical=True)
+            memory = psutil.virtual_memory()
+            disk = psutil.disk_usage('/')
+            return {
+                'cpu_count': cpu_count,
+                'memory_total_mb': round(memory.total / (1024 * 1024), 2),
+                'memory_used_mb': round(memory.used / (1024 * 1024), 2),
+                'memory_free_mb': round(memory.free / (1024 * 1024), 2),
+                'disk_total_gb': round(disk.total / (1024 ** 3), 2),
+                'disk_used_gb': round(disk.used / (1024 ** 3), 2),
+                'disk_free_gb': round(disk.free / (1024 ** 3), 2)
+            }
+        except Exception as e:
+            self.lg.log_debug(f"Erreur lors de la récupération des statistiques système : {e}")
+            return {}
