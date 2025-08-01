@@ -1,7 +1,7 @@
 from typing import TypeVar
 from dotenv import load_dotenv
-from os import getenv
-from os.path import dirname
+from os import getenv, makedirs, makefile
+from os.path import dirname, join as join_os, abspath
 import data
 
 DATA_LOG = 'data.log'
@@ -18,5 +18,8 @@ SOURCE_FILE = "lufthansa_airports.csv"
 CLIENT_ID: str = getenv("API_KEY", "LH_API_KEY")
 CLIENT_SECRET: str = getenv("API_SECRET", "LH_API_SECRET")
 BASE_API_URL: str = getenv('API_URL', 'https://api.lufthansa.com/v1')
-SAVE_DIR: str = dirname(data.__file__) if hasattr(data, '__file__') else "data"
+if not hasattr(data, '__file__'):
+    makedirs(join_os(abspath(join_os(dirname(__file__), '..')), 'data'), exist_ok=True)
+    makefile(join_os(abspath(join_os(dirname(__file__), '..')), 'data', '__init__.py'))
+SAVE_DIR: str = dirname(data.__file__)
 LUFTHANSA_LOG = "api_lufthansa.log"
