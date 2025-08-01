@@ -174,26 +174,47 @@ docker-compose up --build
 
 Le projet inclut une suite complète de tests unitaires pour assurer la qualité du code.
 
+### ⚡ Démarrage rapide des tests
+
+```bash
+# Installation des dépendances de test
+pip install -r tests/requirements-tests.txt
+
+# Exécution de tous les tests
+python tests/run_tests.py
+```
+
 ### Structure des tests
 
 ```text
 tests/
-├── data/                      <- Fichiers CSV de test
-├── test_functions_time_weather.py    <- Tests gestion temps/météo
-├── test_functions_treatement.py      <- Tests traitement données
-├── test_is_supported.py              <- Tests API Lufthansa
-├── run_tests.py                      <- Script Python multiplateforme
-└── README.md                         <- Documentation détaillée
+├── data/                            <- Fichiers CSV de test
+├── test_functions_time_weather.py   <- Tests gestion temps/météo (8 tests)
+├── test_functions_treatement.py     <- Tests traitement données (6 tests)
+├── test_config.py                   <- Configuration et utilitaires
+├── run_tests.py                     <- Script Python multiplateforme
+├── requirements-tests.txt           <- Dépendances pour les tests
+├── README.md                        <- Documentation détaillée
+└── TROUBLESHOOTING.md               <- Guide de dépannage
 ```
 
 ### Exécution des tests
+
+#### 🎯 Recommandé (multiplateforme)
+
+```bash
+python tests/run_tests.py              # Tous les tests (14 tests)
+python -m pytest tests/ -v             # Avec pytest
+python -m unittest discover tests -v   # Avec unittest
+```
 
 #### Linux/Unix/macOS
 
 ```bash
 ./run_tests.sh                    # Tous les tests
-./run_tests.sh -v test_module     # Test spécifique en mode verbose
+./run_tests.sh test_functions_time_weather  # Test spécifique
 ./run_tests.sh --list             # Lister les tests disponibles
+./run_tests.sh --help             # Aide
 ```
 
 #### Windows
@@ -203,20 +224,27 @@ tests/
 .\run_tests.ps1 test_module       # Test spécifique
 ```
 
-#### Multiplateforme
+### Status des tests
 
-```bash
-python tests/run_tests.py         # Tous les tests
-python -m unittest tests.test_functions_time_weather -v
+✅ **Tous les tests passent** (14/14)
+- ✅ Fonctions de traitement des données
+- ✅ Gestion du temps et météo  
+- ✅ Conversion de formats de données
+- ✅ Validation des codes IATA
+- ✅ Gestion des erreurs et exceptions
+- ✅ Tests avec données CSV réelles
+
+### Dépendances requises
+
+Les tests nécessitent les packages suivants (installés automatiquement via `requirements-tests.txt`) :
+```
+pandas, numpy, requests, python-dotenv, openmeteo-requests, 
+retry-requests, requests-cache, pytest, pyspark, pyarrow, kagglehub
 ```
 
-### Couverture des tests
+### 🔧 Dépannage
 
-- ✅ Fonctions de traitement des données
-- ✅ Gestion du temps et météo
-- ✅ APIs externes (avec mocks)
-- ✅ Validation des formats de données
-- ✅ Gestion des erreurs et exceptions
+Si vous rencontrez des problèmes, consultez le [guide de dépannage](tests/TROUBLESHOOTING.md).
 
 ## 🌐 Architecture du système
 
