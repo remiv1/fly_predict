@@ -34,16 +34,22 @@ cd "$(dirname "$0")"
 # Chemin vers l'exécutable Python dans l'environnement virtuel
 PYTHON_EXE="./venv/bin/python"
 
-# Vérifier que l'environnement virtuel existe
+# Vérifier que l'environnement virtuel existe, sinon utiliser python global
 if [ ! -f "$PYTHON_EXE" ]; then
-    print_error "Erreur: Environnement virtuel non trouvé."
-    print_warning "Veuillez d'abord créer l'environnement virtuel:"
-    echo "python3 -m venv venv"
-    echo "source venv/bin/activate"
-    echo "pip install -r requirements-app.txt"
-    echo "# Ou installer les dépendances manuellement:"
-    echo "pip install pandas numpy pyarrow requests python-dotenv"
-    exit 1
+    print_warning "Environnement virtuel non trouvé, utilisation de Python global."
+    PYTHON_EXE="python3"
+    # Vérifier que python3 est disponible
+    if ! command -v "$PYTHON_EXE" &> /dev/null; then
+        PYTHON_EXE="python"
+        if ! command -v "$PYTHON_EXE" &> /dev/null; then
+            print_error "Erreur: Python non trouvé."
+            print_warning "Veuillez installer Python ou créer un environnement virtuel:"
+            echo "python3 -m venv venv"
+            echo "source venv/bin/activate"
+            echo "pip install -r requirements-app.txt"
+            exit 1
+        fi
+    fi
 fi
 
 # Vérifier que les dépendances sont installées
