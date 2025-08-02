@@ -79,7 +79,10 @@ target/
 .ipynb_checkpoints/
 
 # exclude data from source control by default
-/data/
+*.csv
+*.parquet
+*.json
+steps_completed.txt
 
 # Mac OS-specific storage files
 .DS_Store
