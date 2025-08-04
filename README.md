@@ -296,7 +296,7 @@ API predictions → interface/templates → Utilisateur
 - **app** - Application Flask frontend
 - **api** - API FastAPI backend  
 - **db** - Base de données MariaDB
-- **redis** - Cache (optionnel)
+- **log** - Base de données MongoDB pour les traces utilisateurs
 
 ### Commandes utiles
 
@@ -380,9 +380,9 @@ log("Message d'information", "data.log")
 
 ### Équipe Alumni DataScientest
 
-- **Namir CHELGHOUM** - Data Engineering & Pipeline ML
-- **Rémi VERSCHUUR** - Frontend (HTML/CSS/Flask) & Base de données (MariaDB)
-- **Romain FIOU** - Backend API & Déploiement Docker
+- **Namir CHELGHOUM** - Base de données (MariaDB, SQL ALchemy)
+- **Rémi VERSCHUUR** - Frontend (HTML/CSS/Flask) & Base de données (MariaDB, MongoDB), Modèles ML, Déploiement Docker
+- **Romain FIOU** - Backend API
 - **Samuel BABO** - Machine Learning & Analyse de données
 
 ### Encadrement

@@ -11,7 +11,7 @@ ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ENV PATH="$JAVA_HOME/bin:$PATH"
 
 # Création du fichier crontab
-RUN echo "0 12 * * * curl -X POST http://localhost:8000/inject-lufthansa-flights >> /var/log/lufthansa-cron.log 2>&1" > /etc/cron.d/lufthansa-cron
+RUN echo "30 17 * * * curl -X POST http://localhost:8000/inject-lufthansa-flights >> /var/log/lufthansa-cron.log 2>&1" > /etc/cron.d/lufthansa-cron
 
 # Définition des permissions pour le fichier crontab
 RUN chmod 0644 /etc/cron.d/lufthansa-cron

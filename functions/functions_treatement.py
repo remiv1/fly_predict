@@ -79,7 +79,7 @@ def airports_process(airports_file: str) -> str:
 
 
 # Ajout d'aéroports au fichier parquet en fonction des codes IATA par liste
-def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
+def airports_add(flights_parquet: str, airports_parquet: str, initial: bool = True) -> bool:
     '''
     Ajoute une liste d'aéroports à un fichier parquet existant.
     Cette fonction charge un fichier parquet contenant des informations sur les aéroports,
@@ -138,7 +138,11 @@ def airports_add(flights_parquet: str, airports_parquet: str) -> bool:
                     ignore_index=True
                 )
             # Enregistrement du DataFrame mis à jour dans le fichier parquet
-            df_airports.to_parquet(airports_parquet)
+            if initial:
+                df_airports.to_parquet(airports_parquet)
+            else:
+                # TODO: gérer l'ajout des aéroports dans le fichier parquet existant
+                df_airports.to_parquet(airports_parquet.replace('.parquet', 'added.parquet'), mode='append', index=False)
     else:
         return_value: bool = True
 
@@ -512,7 +516,7 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = Tr
     
     if not initial:
         for column in data_to_date:
-            df[column] = df[column].to_pydatetime()    # type: ignore
+            df[column] = df[column].astype(str)
 
     # Conversion des colonnes de type heure en chaîne de caractères
     for column in data_to_time:

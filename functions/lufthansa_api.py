@@ -183,7 +183,7 @@ def retrieve_flights() -> bool:
         requests_per_second = 0
         initial_time_seconds = datetime.now()
         for i, airport in enumerate(airport_codes):   # type: ignore
-            if requests_per_hour == 5:
+            if requests_per_hour == 30:
                 break
             requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour = \
                 limits_respect(requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour)    # type: ignore
@@ -196,10 +196,12 @@ def retrieve_flights() -> bool:
                     data = response_return.json()
                     flights = extract_flights(data)
                     all_flights.extend(flights)
-                requests_per_hour += 1
-                requests_per_second += 1
             except Exception as e:
                 log(f"Erreur pour {airport} : {e}", LUFTHANSA_LOG)
+            finally:
+                requests_per_hour += 1
+                requests_per_second += 1
+
                 
         # Sauvegarde dans un seul fichier parquet
         save_to_parquet(all_flights, filename_raw)
