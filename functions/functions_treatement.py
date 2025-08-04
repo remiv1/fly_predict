@@ -509,6 +509,10 @@ def process_flight_dataframe(df: pd.DataFrame, filename: str, initial: bool = Tr
             'duree_vol', 'is_outlier_retard_depart', 'is_outlier_retard_arrivee'
         ]
         df = df.drop(columns=colonnes_a_supprimer, errors='ignore')  # type: ignore
+    
+    if not initial:
+        for column in data_to_date:
+            df[column] = df[column].to_pydatetime()    # type: ignore
 
     # Conversion des colonnes de type heure en chaîne de caractères
     for column in data_to_time:

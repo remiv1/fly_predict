@@ -194,10 +194,10 @@ def retrieve_flights() -> bool:
                 log(f"retrieve_flights, Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
                 if response_return.status_code == 200:
                     data = response_return.json()
-                    requests_per_hour += 1
-                    requests_per_second += 1
                     flights = extract_flights(data)
                     all_flights.extend(flights)
+                requests_per_hour += 1
+                requests_per_second += 1
             except Exception as e:
                 log(f"Erreur pour {airport} : {e}", LUFTHANSA_LOG)
                 
