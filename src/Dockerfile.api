@@ -11,16 +11,14 @@ ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ENV PATH="$JAVA_HOME/bin:$PATH"
 
 # Création du fichier crontab
-RUN echo "30 17 * * * curl -X POST http://localhost:8000/inject-lufthansa-flights >> /var/log/lufthansa-cron.log 2>&1" > /etc/cron.d/lufthansa-cron
-
 # Définition des permissions pour le fichier crontab
-RUN chmod 0644 /etc/cron.d/lufthansa-cron
-
 # Application des tâches cron
-RUN crontab /etc/cron.d/lufthansa-cron
-
 # Créer le fichier de log pour cron
-RUN touch /var/log/lufthansa-cron.log
+RUN echo "0 9 * * * curl -X POST http://localhost:8000/inject-lufthansa-flights" > /etc/cron.d/lufthansa-cron \
+    && echo "0 2 * * * shutdown now" >> /etc/cron.d/lufthansa-cron \
+    && chmod 0644 /etc/cron.d/lufthansa-cron \
+    && crontab /etc/cron.d/lufthansa-cron \
+    && touch /var/log/lufthansa-cron.log
 
 # Création du répertoire de l'application
 WORKDIR /app

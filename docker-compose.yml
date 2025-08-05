@@ -78,9 +78,9 @@ services:
       MONGO_PORT: ${MONGO_PORT}
     healthcheck:
       test: ["CMD-SHELL", "echo 'db.runCommand({ ping: 1 })' | mongosh localhost:27017/logs --quiet"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   db_data:

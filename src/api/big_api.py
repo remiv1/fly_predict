@@ -21,7 +21,6 @@ async def send_notification(email: str, background_tasks: BackgroundTasks):
 
 @app.post("/inject-lufthansa-flights")
 async def inject_lufthansa_flights() -> Dict[str, Any]:
-    
     result = retrieve_flights()
     if not result:
         return {"success": result, "details": "No flights retrieved or an error occurred."}

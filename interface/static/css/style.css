@@ -133,6 +133,7 @@
         background-color: var(--bckgrd-color);
         border-radius: var(--rounded-corner);
         box-shadow: var(--shadow-style);
+        margin-bottom: 100px;
     }
     .tab-container {
         max-width: 80%;

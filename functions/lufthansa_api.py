@@ -6,11 +6,11 @@ import pandas as pd
 from datetime import datetime, timedelta, timezone, time as datetime_time
 from logs import log
 import time
-import data
+import data as data_path
 from typing import List, Dict, Any, Tuple
 from functions.get_lufthansa_airports import calcul_distance
-from functions.functions_database import flights_inject
-from functions.functions_treatement import process_flight_dataframe
+from functions.functions_database import flights_inject, airports_inject
+from functions.functions_treatement import process_flight_dataframe, airports_add
 from functions import BASE_API_URL, CLIENT_ID, CLIENT_SECRET, LUFTHANSA_LOG, SAVE_DIR
 
 
@@ -50,7 +50,7 @@ def get_flights_departing(airport_code: str, date: str, token: str) -> requests.
 def extract_flights(flights_data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Extrait les informations des vols à partir des données récupérées."""
     flights_list: List[Dict[str, Any]] = []
-    df_airports = pd.read_csv(join_os(dirname(data.__file__), 'processed', 'valid_lufthansa_airports_partial.csv'))  # type: ignore
+    df_airports = pd.read_csv(join_os(dirname(data_path.__file__), 'processed', 'valid_lufthansa_airports_partial.csv'))  # type: ignore
     log(f"Extract_flights, data: {flights_data}", LUFTHANSA_LOG)
     
     flights = flights_data.get("FlightStatusResource", {}).get("Flights", {}).get("Flight", [])
@@ -149,8 +149,7 @@ def limits_respect(requests_per_second: int,
 
 def retrieve_flights() -> bool:
     """Récupère les vols Lufthansa et les enregistre dans un fichier."""
-    import data
-    AIRPORTS_CSV = join_os(dirname(data.__file__), 'processed', 'valid_lufthansa_airports_partial.csv')
+    AIRPORTS_CSV = join_os(dirname(data_path.__file__), 'processed', 'valid_lufthansa_airports_partial.csv')
     try:
         log('retrieve_flights, ...récup token...', LUFTHANSA_LOG)
         token = get_access_token()
@@ -183,17 +182,15 @@ def retrieve_flights() -> bool:
         requests_per_second = 0
         initial_time_seconds = datetime.now()
         for i, airport in enumerate(airport_codes):   # type: ignore
-            if requests_per_hour == 30:
-                break
             requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour = \
                 limits_respect(requests_per_second, requests_per_hour, initial_time_seconds, initial_time_hour)    # type: ignore
             log(f'initial_time_seconds: {initial_time_seconds}, initial_time_hour: {initial_time_hour}', LUFTHANSA_LOG)
             log(f'requests_per_second: {requests_per_second}, requests_per_hour: {requests_per_hour}', LUFTHANSA_LOG)
             try:
                 response_return = get_flights_departing(airport, date_str, token)  # type: ignore
-                log(f"retrieve_flights, Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
                 if response_return.status_code == 200:
                     data = response_return.json()
+                    log(f"retrieve_flights, Vols récupérés pour l'aéroport {airport}: {data}", LUFTHANSA_LOG)
                     flights = extract_flights(data)
                     all_flights.extend(flights)
             except Exception as e:
@@ -208,6 +205,9 @@ def retrieve_flights() -> bool:
         log(f"retrieve_flights, {len(all_flights)} vols extraits et sauvegardés dans {filename_raw}", LUFTHANSA_LOG)
         df = pd.read_parquet(filename_raw)
         _, filename_processed = process_flight_dataframe(df, filename_raw, False)
+        airports_parquet = str(join_os(dirname(data_path.__file__), 'processed', 'airports.parquet'))
+        _, new_airports_parquet, _ = airports_add(filename_processed, airports_parquet, False)
+        airports_inject(new_airports_parquet)
         flights_inject(filename_processed, False)
         return True
 
